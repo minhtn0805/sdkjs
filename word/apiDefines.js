@@ -367,7 +367,10 @@ var c_oAscDocumentShortcutType = {
 	InsertLineBreakMultilineForm  : 145,
 	MoveToNextPage                : 146,
 	MoveToPreviousPage            : 147,
-	SmallCaps                     : 148
+	SmallCaps                     : 148,
+	ApplyNormalStyle              : 149,
+	PromoteHeading                : 150,
+	DemoteHeading                 : 151
 };
 
 var c_oAscDocumentRefenceToType = {
@@ -614,6 +617,9 @@ prot['Superscript']                   = prot.Superscript;
 prot['ApplyHeading1']                 = prot.ApplyHeading1;
 prot['ApplyHeading2']                 = prot.ApplyHeading2;
 prot['ApplyHeading3']                 = prot.ApplyHeading3;
+prot['ApplyNormalStyle']              = prot.ApplyNormalStyle;
+prot['PromoteHeading']                = prot.PromoteHeading;
+prot['DemoteHeading']                 = prot.DemoteHeading;
 prot['ApplyListBullet']               = prot.ApplyListBullet;
 prot['ResetChar']                     = prot.ResetChar;
 prot['IncreaseFontSize']              = prot.IncreaseFontSize;

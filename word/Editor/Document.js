@@ -7162,6 +7162,73 @@ CDocument.prototype.SetParagraphStyle = function(sName, isCheckLinkedStyle)
 	this.Document_UpdateSelectionState();
 	this.Document_UpdateInterfaceState();
 };
+/**
+ * Apply the default paragraph style (Normal) to the selected paragraphs
+ */
+CDocument.prototype.ApplyNormalStyle = function()
+{
+	let style = this.Styles.Get(this.Styles.GetDefaultParagraph());
+	if (!style || this.IsSelectionLocked(AscCommon.changestype_Paragraph_Properties))
+		return;
+
+	let styleName = style.GetName();
+	this.StartAction(AscDFH.historydescription_Document_SetParagraphStyle, null, null, {
+		name       : styleName,
+		use_select : this.IsSelectionUse()
+	});
+	this.SetParagraphStyle(styleName);
+	this.UpdateInterface();
+	this.FinalizeAction();
+};
+/**
+ * Promote or demote the selected paragraphs by one heading level
+ * Headings are moved between Heading 1 and Heading 9, list items change their list level,
+ * and any other paragraph becomes a heading relative to the closest heading above it
+ * @param isPromote {boolean}
+ */
+CDocument.prototype.ChangeHeadingLevel = function(isPromote)
+{
+	let paragraphs = this.GetSelectedParagraphs();
+	if (!paragraphs.length || this.IsSelectionLocked(AscCommon.changestype_Paragraph_Properties))
+		return;
+
+	let styles  = this.Styles;
+	let changes = [];
+	for (let i = 0; i < paragraphs.length; ++i)
+	{
+		let paragraph = paragraphs[i];
+		let level     = styles.GetHeadingLevelById(paragraph.GetParagraphStyle());
+		let newLevel  = level;
+		if (-1 !== level)
+		{
+			newLevel = Math.max(0, Math.min(8, level + (isPromote ? -1 : 1)));
+		}
+		else if (!paragraph.GetNumPr())
+		{
+			let prevLevel = -1;
+			for (let prev = paragraph.GetPrevParagraph(); prev && -1 === prevLevel; prev = prev.GetPrevParagraph())
+			{
+				prevLevel = styles.GetHeadingLevelById(prev.GetParagraphStyle());
+			}
+			newLevel = -1 === prevLevel ? 0 : Math.min(8, prevLevel + (isPromote ? 0 : 1));
+		}
+		changes.push({paragraph : paragraph, level : level, newLevel : newLevel});
+	}
+
+	this.StartAction(isPromote ? AscDFH.historydescription_Document_DecParagraphIndent : AscDFH.historydescription_Document_IncParagraphIndent);
+	for (let i = 0; i < changes.length; ++i)
+	{
+		let change = changes[i];
+		if (-1 === change.newLevel)
+			change.paragraph.IncreaseDecreaseIndent(!isPromote);
+		else if (change.level !== change.newLevel)
+			change.paragraph.SetParagraphStyleById(styles.GetDefaultHeading(change.newLevel));
+	}
+	this.Recalculate();
+	this.UpdateSelection();
+	this.UpdateInterface();
+	this.FinalizeAction();
+};
 CDocument.prototype.SetParagraphContextualSpacing = function(Value)
 {
 	this.Controller.SetParagraphContextualSpacing(Value);
@@ -9912,6 +9979,24 @@ CDocument.prototype.executeShortcut = function(type)
 				this.UpdateInterface();
 				this.FinalizeAction();
 			}
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.ApplyNormalStyle:
+		{
+			this.ApplyNormalStyle();
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.PromoteHeading:
+		{
+			this.ChangeHeadingLevel(true);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.DemoteHeading:
+		{
+			this.ChangeHeadingLevel(false);
 			result = true;
 			break;
 		}

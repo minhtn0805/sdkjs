@@ -77,6 +77,9 @@
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.ApplyHeading1] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.ApplyHeading2] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.ApplyHeading3] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.ApplyNormalStyle] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.PromoteHeading] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.DemoteHeading] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.Strikeout] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.SmallCaps] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.InsertFootnoteNow] = true;
@@ -299,9 +302,12 @@
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.SelectRightWord] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.SelectRightWord, keyCodes.ArrowRight, true, true, false, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.SelectLeftWord] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.SelectLeftWord, keyCodes.ArrowLeft, true, true, false, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.Strikeout] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.Strikeout, keyCodes.Digit5, true, false, false, false)];
-		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.ApplyHeading1] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.ApplyHeading1, keyCodes.Digit1, false, false, true, false)];
-		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.ApplyHeading2] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.ApplyHeading2, keyCodes.Digit2, false, false, true, false)];
-		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.ApplyHeading3] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.ApplyHeading3, keyCodes.Digit3, false, false, true, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.ApplyHeading1] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.ApplyHeading1, keyCodes.Digit1, true, false, true, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.ApplyHeading2] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.ApplyHeading2, keyCodes.Digit2, true, false, true, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.ApplyHeading3] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.ApplyHeading3, keyCodes.Digit3, true, false, true, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.ApplyNormalStyle] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.ApplyNormalStyle, keyCodes.KeyN, true, true, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.PromoteHeading] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.PromoteHeading, keyCodes.ArrowLeft, false, true, true, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.DemoteHeading] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.DemoteHeading, keyCodes.ArrowRight, false, true, true, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.LittleMoveObjectLeft] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.LittleMoveObjectLeft, keyCodes.ArrowLeft, true, false, false, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.LittleMoveObjectRight] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.LittleMoveObjectRight, keyCodes.ArrowRight, true, false, false, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.LittleMoveObjectUp] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.LittleMoveObjectUp, keyCodes.ArrowUp, true, false, false, false)];
@@ -513,6 +519,12 @@
 				return "ApplyHeading2";
 			case Asc.c_oAscDocumentShortcutType.ApplyHeading3:
 				return "ApplyHeading3";
+			case Asc.c_oAscDocumentShortcutType.ApplyNormalStyle:
+				return "ApplyNormalStyle";
+			case Asc.c_oAscDocumentShortcutType.PromoteHeading:
+				return "PromoteHeading";
+			case Asc.c_oAscDocumentShortcutType.DemoteHeading:
+				return "DemoteHeading";
 			case Asc.c_oAscDocumentShortcutType.ApplyListBullet:
 				return "ApplyListBullet";
 			case Asc.c_oAscDocumentShortcutType.ResetChar:
@@ -814,6 +826,12 @@
 				return Asc.c_oAscDocumentShortcutType.ApplyHeading2;
 			case "ApplyHeading3":
 				return Asc.c_oAscDocumentShortcutType.ApplyHeading3;
+			case "ApplyNormalStyle":
+				return Asc.c_oAscDocumentShortcutType.ApplyNormalStyle;
+			case "PromoteHeading":
+				return Asc.c_oAscDocumentShortcutType.PromoteHeading;
+			case "DemoteHeading":
+				return Asc.c_oAscDocumentShortcutType.DemoteHeading;
 			case "ApplyListBullet":
 				return Asc.c_oAscDocumentShortcutType.ApplyListBullet;
 			case "ResetChar":
