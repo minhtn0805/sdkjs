@@ -3774,6 +3774,7 @@ CDocumentContent.prototype.ClearParagraphFormatting = function(isClearParaPr, is
 					StartPos = EndPos;
 					EndPos   = Temp;
 				}
+				EndPos = this.GetLastPosToFormat(StartPos, EndPos);
 
 				for (var Index = StartPos; Index <= EndPos; Index++)
 				{
@@ -4894,6 +4895,7 @@ CDocumentContent.prototype.SetParagraphPr = function(oParaPr)
 				nStartPos = nEndPos;
 				nEndPos   = nTemp;
 			}
+			nEndPos = this.GetLastPosToFormat(nStartPos, nEndPos);
 
 			for (var nIndex = nStartPos; nIndex <= nEndPos; ++nIndex)
 			{
@@ -4937,6 +4939,7 @@ CDocumentContent.prototype.SetParagraphBidi = function(bidi)
 				nStartPos = nEndPos;
 				nEndPos   = nTemp;
 			}
+			nEndPos = this.GetLastPosToFormat(nStartPos, nEndPos);
 			
 			for (var nIndex = nStartPos; nIndex <= nEndPos; ++nIndex)
 			{
@@ -4983,6 +4986,7 @@ CDocumentContent.prototype.SetParagraphAlign = function(Align)
 				StartPos = EndPos;
 				EndPos   = Temp;
 			}
+			EndPos = this.GetLastPosToFormat(StartPos, EndPos);
 
 			for (var Index = StartPos; Index <= EndPos; Index++)
 			{
@@ -5024,6 +5028,7 @@ CDocumentContent.prototype.SetParagraphDefaultTabSize = function(TabSize)
 			StartPos = EndPos;
 			EndPos   = Temp;
 		}
+		EndPos = this.GetLastPosToFormat(StartPos, EndPos);
 
 		for (var Index = StartPos; Index <= EndPos; Index++)
 		{
@@ -5070,6 +5075,7 @@ CDocumentContent.prototype.SetParagraphSpacing = function(Spacing)
 				StartPos = EndPos;
 				EndPos   = Temp;
 			}
+			EndPos = this.GetLastPosToFormat(StartPos, EndPos);
 
 			for (var Index = StartPos; Index <= EndPos; Index++)
 			{
@@ -5117,6 +5123,7 @@ CDocumentContent.prototype.SetParagraphIndent = function(Ind)
 				StartPos = EndPos;
 				EndPos   = Temp;
 			}
+			EndPos = this.GetLastPosToFormat(StartPos, EndPos);
 
 			for (var Index = StartPos; Index <= EndPos; Index++)
 			{
@@ -5330,6 +5337,7 @@ CDocumentContent.prototype.SetParagraphShd = function(Shd)
 					StartPos = EndPos;
 					EndPos   = Temp;
 				}
+				EndPos = this.GetLastPosToFormat(StartPos, EndPos);
 
 				for (var Index = StartPos; Index <= EndPos; Index++)
 				{
@@ -5379,6 +5387,7 @@ CDocumentContent.prototype.SetParagraphStyle = function(Name)
 				StartPos = EndPos;
 				EndPos   = Temp;
 			}
+			EndPos = this.GetLastPosToFormat(StartPos, EndPos);
 
 			this.RemoveNumberingSelection();
 
@@ -5429,6 +5438,7 @@ CDocumentContent.prototype.SetParagraphTabs = function(Tabs)
 				StartPos = EndPos;
 				EndPos   = Temp;
 			}
+			EndPos = this.GetLastPosToFormat(StartPos, EndPos);
 
 			for (var Index = StartPos; Index <= EndPos; Index++)
 			{
@@ -5477,6 +5487,7 @@ CDocumentContent.prototype.SetParagraphContextualSpacing = function(Value)
 				StartPos = EndPos;
 				EndPos   = Temp;
 			}
+			EndPos = this.GetLastPosToFormat(StartPos, EndPos);
 
 			for (var Index = StartPos; Index <= EndPos; Index++)
 			{
@@ -5510,6 +5521,7 @@ CDocumentContent.prototype.SetParagraphPageBreakBefore = function(Value)
 			StartPos = EndPos;
 			EndPos   = Temp;
 		}
+		EndPos = this.GetLastPosToFormat(StartPos, EndPos);
 
 		for (var Index = StartPos; Index <= EndPos; Index++)
 		{
@@ -5557,6 +5569,7 @@ CDocumentContent.prototype.SetParagraphKeepLines = function(Value)
 				StartPos = EndPos;
 				EndPos   = Temp;
 			}
+			EndPos = this.GetLastPosToFormat(StartPos, EndPos);
 
 			for (var Index = StartPos; Index <= EndPos; Index++)
 			{
@@ -5605,6 +5618,7 @@ CDocumentContent.prototype.SetParagraphKeepNext = function(Value)
 				StartPos = EndPos;
 				EndPos   = Temp;
 			}
+			EndPos = this.GetLastPosToFormat(StartPos, EndPos);
 
 			for (var Index = StartPos; Index <= EndPos; Index++)
 			{
@@ -5653,6 +5667,7 @@ CDocumentContent.prototype.SetParagraphWidowControl = function(Value)
 				StartPos = EndPos;
 				EndPos   = Temp;
 			}
+			EndPos = this.GetLastPosToFormat(StartPos, EndPos);
 
 			for (var Index = StartPos; Index <= EndPos; Index++)
 			{
@@ -5701,6 +5716,7 @@ CDocumentContent.prototype.SetParagraphBorders = function(Borders)
 				StartPos = EndPos;
 				EndPos   = Temp;
 			}
+			EndPos = this.GetLastPosToFormat(StartPos, EndPos);
 
 			for (var Index = StartPos; Index <= EndPos; Index++)
 			{
@@ -5875,6 +5891,7 @@ CDocumentContent.prototype.IncreaseDecreaseIndent = function(bIncrease)
 				StartPos = EndPos;
 				EndPos   = Temp;
 			}
+			EndPos = this.GetLastPosToFormat(StartPos, EndPos);
 
 			for (var Index = StartPos; Index <= EndPos; Index++)
 			{
@@ -6085,6 +6102,7 @@ CDocumentContent.prototype.GetCalculatedParaPr = function()
 				StartPos = EndPos;
 				EndPos   = Temp;
 			}
+			EndPos = this.GetLastPosToFormat(StartPos, EndPos);
 
 			var StartPr = this.Content[StartPos].GetCalculatedParaPr();
 			var Pr      = StartPr.Copy();
@@ -6228,6 +6246,7 @@ CDocumentContent.prototype.GetCalculatedTextPr = function(skipFontCalculator)
 						StartPos = EndPos;
 						EndPos   = Temp;
 					}
+					EndPos = this.GetLastPosToFormat(StartPos, EndPos);
 
 					VisTextPr = this.Content[StartPos].GetCalculatedTextPr();
 
