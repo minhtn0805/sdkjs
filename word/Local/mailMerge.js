@@ -1,0 +1,346 @@
+/*
+ * Copyright (C) Ascensio System SIA, 2009-2026
+ *
+ * This program is a free software product. You can redistribute it and/or
+ * modify it under the terms of the GNU Affero General Public License (AGPL)
+ * version 3 as published by the Free Software Foundation, together with the
+ * additional terms provided in the LICENSE file.
+ *
+ * This program is distributed WITHOUT ANY WARRANTY; without even the implied
+ * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. For
+ * details, see the GNU AGPL at: https://www.gnu.org/licenses/agpl-3.0.html
+ *
+ * You can contact Ascensio System SIA by email at info@onlyoffice.com
+ * or by postal mail at 20A-6 Ernesta Birznieka-Upisha Street, Riga,
+ * LV-1050, Latvia, European Union.
+ *
+ * The interactive user interfaces in modified versions of the Program
+ * are required to display Appropriate Legal Notices in accordance with
+ * Section 5 of the GNU AGPL version 3.
+ *
+ * No trademark rights are granted under this License.
+ *
+ * All non-code elements of the Product, including illustrations,
+ * icon sets, and technical writing content, are licensed under the
+ * Creative Commons Attribution-ShareAlike 4.0 International License:
+ * https://creativecommons.org/licenses/by-sa/4.0/legalcode
+ *
+ * This license applies only to such non-code elements and does not
+ * modify or replace the licensing terms applicable to the Program's
+ * source code, which remains licensed under the GNU Affero General
+ * Public License v3.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+"use strict";
+
+(function(window)
+{
+	/**
+	 * Mail merge in the desktop application without a server: a list is read from a local file, and the result is opened
+	 * in a new tab as a new document.
+	 */
+	const Api = Asc['asc_docs_api'];
+
+	// The other formats are converted by the application
+	const READABLE_EXTENSIONS = ["xlsx", "xlsm", "xltx", "xltm", "csv"];
+
+	function loadLocalFile(path, callback)
+	{
+		window["AscDesktopEditor"]["loadLocalFile"](path, function(data)
+		{
+			callback(data && data.length ? data : null);
+		});
+	}
+	function convertLocalFile(path, format, callback)
+	{
+		window["AscDesktopEditor"]["convertFile"](path, format, function(file)
+		{
+			let data = file ? file["get"]() : null;
+			if (file)
+				file["close"]();
+			callback(data && data.byteLength ? new Uint8Array(data) : null);
+		});
+	}
+	function getExtension(path)
+	{
+		let match = /\.([^.\\\/]+)$/.exec(path);
+		return match ? match[1].toLowerCase() : "";
+	}
+	function readList(data, lcid)
+	{
+		try
+		{
+			return data ? AscWord.MailMergeList.read(data, lcid) : null;
+		}
+		catch (e)
+		{
+			return null;
+		}
+	}
+
+	const startMailMerge = Api.prototype.asc_StartMailMerge;
+	Api.prototype.asc_StartMailMerge = function(data)
+	{
+		if (data || !window["AscDesktopEditor"])
+			return startMailMerge.apply(this, arguments);
+
+		let api = this;
+		window["AscDesktopEditor"]["OpenFilenameDialog"]("cell", false, function(file)
+		{
+			let path = Array.isArray(file) ? file[0] : file;
+			if (path)
+				api.startMailMergeByFile(path);
+		});
+	};
+	/**
+	 * Sends asc_onMailMergeSelectSheet if there are several sheets with data
+	 */
+	Api.prototype.startMailMergeByFile = function(path)
+	{
+		let api  = this;
+		let lcid = this.mailMergeLcid;
+		this.sync_StartAction(Asc.c_oAscAsyncActionType.BlockInteraction, Asc.c_oAscAsyncAction.MailMergeLoadFile);
+
+		function onRead(sheets)
+		{
+			api.sync_EndAction(Asc.c_oAscAsyncActionType.BlockInteraction, Asc.c_oAscAsyncAction.MailMergeLoadFile);
+			sheets = (sheets || []).filter(function(sheet)
+			{
+				return sheet.rows.length > 1;
+			});
+			if (!sheets.length)
+			{
+				api.sendEvent("asc_onMailMergeLoadError");
+				return;
+			}
+
+			function start(index)
+			{
+				if (sheets[index])
+					api.startMailMergeBySheet(sheets[index]);
+			}
+
+			let names = sheets.map(function(sheet)
+			{
+				return sheet.name;
+			});
+			if (1 === sheets.length || !api.sendEvent("asc_onMailMergeSelectSheet", names, start))
+				start(0);
+		}
+		function convert()
+		{
+			convertLocalFile(path, Asc.c_oAscFileType.XLSX, function(data)
+			{
+				onRead(readList(data, lcid));
+			});
+		}
+
+		if (-1 === READABLE_EXTENSIONS.indexOf(getExtension(path)))
+			return convert();
+
+		loadLocalFile(path, function(data)
+		{
+			let sheets = readList(data, lcid);
+			sheets ? onRead(sheets) : convert();
+		});
+	};
+	Api.prototype.startMailMergeBySheet = function(sheet)
+	{
+		let logicDocument = this.private_GetLogicDocument();
+		if (!logicDocument)
+			return;
+
+		this.asc_StartMailMergeByList(sheet.rows.map(function(row)
+		{
+			return row.map(function(cell)
+			{
+				return cell.text;
+			});
+		}));
+		logicDocument.MailMergeLcid = this.mailMergeLcid;
+		logicDocument.SetMailMergeCells(sheet.rows.slice(1));
+	};
+	/**
+	 * The language of numbers and dates of the list, the default one is English
+	 */
+	Api.prototype.asc_SetMailMergeLanguage = function(lcid)
+	{
+		this.mailMergeLcid = lcid;
+	};
+	Api.prototype.asc_GetUnknownMailMergeFields = function()
+	{
+		let logicDocument = this.private_GetLogicDocument();
+		return logicDocument && logicDocument.MailMergeMap ? logicDocument.GetUnknownMailMergeFields() : [];
+	};
+	/**
+	 * @param {string} name - a column
+	 * @param {string} operator - one of = <> < > <= >=
+	 * @param {string} value
+	 * @param {string} textTrue
+	 * @param {string} textFalse
+	 */
+	Api.prototype.asc_AddMailMergeCondition = function(name, operator, value, textTrue, textFalse)
+	{
+		let logicDocument = this.private_GetLogicDocument();
+		if (logicDocument)
+			logicDocument.AddMailMergeCondition(name, operator, value, textTrue, textFalse);
+	};
+
+	/**
+	 * The converter gets only one file, so the images are stored in it
+	 */
+	function loadImages(images, callback)
+	{
+		let result = {};
+		let names  = Object.keys(images).filter(function(name)
+		{
+			return !/^(data|https?):/i.test(name);
+		});
+
+		(function next()
+		{
+			let name = names.shift();
+			if (undefined === name)
+				return callback(result);
+
+			let path = (AscCommon.g_oDocumentUrls.documentUrl + "/media/" + name).replace(/^file:\/\//, "").replace(/^\/([A-Za-z]:)/, "$1");
+			let type = {"jpg" : "jpeg", "svg" : "svg+xml", "emf" : "x-emf", "wmf" : "x-wmf", "tif" : "tiff"}[getExtension(name)] || getExtension(name);
+			function add(data)
+			{
+				if (data)
+					result[name] = "data:image/" + type + ";base64," + AscCommon.Base64.encode(data, 0, data.length);
+				next();
+			}
+			loadLocalFile(path, function(data)
+			{
+				if (data || -1 === path.indexOf("%"))
+					add(data);
+				else
+					loadLocalFile(decodeURIComponent(path), add);
+			});
+		})();
+	}
+	function writeDocument(logicDocument, images)
+	{
+		let urls          = AscCommon.g_oDocumentUrls;
+		let getImageLocal = urls.getImageLocal;
+		let names         = {};
+		urls.getImageLocal = function(url)
+		{
+			let name = getImageLocal.call(urls, url) || url;
+			names[name] = true;
+			return images && images[name] || name;
+		};
+		try
+		{
+			let writer = new AscCommonWord.BinaryFileWriter(logicDocument);
+			return {data : writer.Write(), images : names};
+		}
+		finally
+		{
+			urls.getImageLocal = getImageLocal;
+		}
+	}
+	let tmpFile = "";
+	let isCleanupSet = false;
+	function removeTmpFile()
+	{
+		if (tmpFile)
+			window["AscDesktopEditor"]["removeTmpFile"](tmpFile);
+		tmpFile = "";
+	}
+	function writeTmpFile(data)
+	{
+		// The application adds data to the same file until it's removed
+		removeTmpFile();
+
+		// The last file is opened in a new tab, so it can't be removed at once. The handler is added here, because this code
+		// is also loaded by the application without a browser when it saves a file
+		if (!isCleanupSet)
+			window.addEventListener("beforeunload", removeTmpFile);
+		isCleanupSet = true;
+
+		tmpFile = window["AscDesktopEditor"]["writeTmpFile"](data);
+		return tmpFile;
+	}
+	/**
+	 * Merges records and opens the result as a new document
+	 * @param {number} startIndex
+	 * @param {number} endIndex
+	 * @param {string} title - a name of the new document
+	 */
+	Api.prototype.asc_MailMergeToNewDocument = function(startIndex, endIndex, title)
+	{
+		let api           = this;
+		let desktop       = window["AscDesktopEditor"];
+		let logicDocument = this.private_GetLogicDocument();
+		if (!logicDocument || !desktop || this.isLongAction())
+			return;
+
+		function end(isError)
+		{
+			api.sync_EndAction(Asc.c_oAscAsyncActionType.BlockInteraction, Asc.c_oAscAsyncAction.SlowOperation);
+			if (isError)
+				api.sendEvent("asc_onError", Asc.c_oAscError.ID.MailMergeSaveFile, Asc.c_oAscError.Level.NoCritical);
+		}
+		function open(data)
+		{
+			let path = writeTmpFile(new TextEncoder().encode(data));
+			if (!path)
+				return end(true);
+
+			convertLocalFile(path, Asc.c_oAscFileType.DOCX, function(docx)
+			{
+				path = docx ? writeTmpFile(docx) : "";
+				if (path)
+					desktop["openTemplate"](path, title || "Document.docx");
+				end(!path);
+			});
+		}
+
+		logicDocument.EndPreview_MailMergeResult();
+		this.sync_StartAction(Asc.c_oAscAsyncActionType.BlockInteraction, Asc.c_oAscAsyncAction.SlowOperation);
+
+		// Shows the action before the long work
+		setTimeout(function()
+		{
+			try
+			{
+				let mergedDocument = logicDocument.Get_MailMergedDocument(startIndex, endIndex);
+				if (!mergedDocument)
+					return end(true);
+
+				let result = writeDocument(mergedDocument);
+				if (!Object.keys(result.images).length)
+					return open(result.data);
+
+				loadImages(result.images, function(images)
+				{
+					try
+					{
+						open(writeDocument(mergedDocument, images).data);
+					}
+					catch (e)
+					{
+						console.error(e);
+						end(true);
+					}
+				});
+			}
+			catch (e)
+			{
+				console.error(e);
+				end(true);
+			}
+		}, 50);
+	};
+	//--------------------------------------------------------export----------------------------------------------------
+	Api.prototype["asc_StartMailMerge"]            = Api.prototype.asc_StartMailMerge;
+	Api.prototype["asc_SetMailMergeLanguage"]      = Api.prototype.asc_SetMailMergeLanguage;
+	Api.prototype["asc_GetUnknownMailMergeFields"] = Api.prototype.asc_GetUnknownMailMergeFields;
+	Api.prototype["asc_AddMailMergeCondition"]     = Api.prototype.asc_AddMailMergeCondition;
+	Api.prototype["asc_MailMergeToNewDocument"]    = Api.prototype.asc_MailMergeToNewDocument;
+
+})(window);
