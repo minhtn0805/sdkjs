@@ -7694,6 +7694,11 @@ Paragraph.prototype.Apply_TextPr = function(TextPr, IncFontSize)
 
 		if (StartPos === EndPos)
 		{
+			// The selection ends at the very start of this paragraph, there is nothing to change or to select
+			let run = this.Content[EndPos];
+			if (run.IsRun() && run.Content.length > 0 && run.Selection.Use && run.Selection.StartPos === run.Selection.EndPos)
+				return;
+
 			var NewElements = this.Content[EndPos].Apply_TextPr(TextPr, IncFontSize, false);
 
 			if (this.Content[EndPos].IsRun())

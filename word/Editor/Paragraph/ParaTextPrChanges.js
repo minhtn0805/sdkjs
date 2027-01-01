@@ -72,6 +72,7 @@ AscDFH.changesFactory[AscDFH.historyitem_TextPr_RFonts_EastAsia_Theme] = CChange
 AscDFH.changesFactory[AscDFH.historyitem_TextPr_BoldCS]                = CChangesParaTextPrBoldCS;
 AscDFH.changesFactory[AscDFH.historyitem_TextPr_ItalicCS]              = CChangesParaTextPrItalicCS;
 AscDFH.changesFactory[AscDFH.historyitem_TextPr_Ligatures]             = CChangesParaTextPrLigatures;
+AscDFH.changesFactory[AscDFH.historyitem_TextPr_UnderlineType]         = CChangesParaTextPrUnderlineType;
 
 //----------------------------------------------------------------------------------------------------------------------
 // Карта зависимости изменений
@@ -169,7 +170,8 @@ AscDFH.changesRelationMap[AscDFH.historyitem_TextPr_Value]           = [
 	AscDFH.historyitem_TextPr_RFonts_EastAsia_Theme,
 	AscDFH.historyitem_TextPr_BoldCS,
 	AscDFH.historyitem_TextPr_ItalicCS,
-	AscDFH.historyitem_TextPr_Ligatures
+	AscDFH.historyitem_TextPr_Ligatures,
+	AscDFH.historyitem_TextPr_UnderlineType
 ];
 AscDFH.changesRelationMap[AscDFH.historyitem_TextPr_RFonts]          = [
 	AscDFH.historyitem_TextPr_RFonts,
@@ -281,6 +283,10 @@ AscDFH.changesRelationMap[AscDFH.historyitem_TextPr_ItalicCS] = [
 ];
 AscDFH.changesRelationMap[AscDFH.historyitem_TextPr_Ligatures] = [
 	AscDFH.historyitem_TextPr_Ligatures,
+	AscDFH.historyitem_TextPr_Value
+];
+AscDFH.changesRelationMap[AscDFH.historyitem_TextPr_UnderlineType] = [
+	AscDFH.historyitem_TextPr_UnderlineType,
 	AscDFH.historyitem_TextPr_Value
 ];
 
@@ -761,6 +767,11 @@ CChangesParaTextPrValue.prototype.Merge = function(oChange)
 		case AscDFH.historyitem_TextPr_Underline:
 		{
 			this.New.Underline = oChange.New;
+			break;
+		}
+		case AscDFH.historyitem_TextPr_UnderlineType:
+		{
+			this.New.UnderlineType = oChange.New;
 			break;
 		}
 		case AscDFH.historyitem_TextPr_FontSize:
@@ -1688,4 +1699,20 @@ CChangesParaTextPrLigatures.prototype.private_SetValue = function(Value)
 	this.Class.Value.Ligatures = Value;
 };
 CChangesParaTextPrLigatures.prototype.Merge = private_ParaTextPrChangesOnMergeValue;
+/**
+ * @constructor
+ * @extends {AscDFH.CChangesBaseLongProperty}
+ */
+function CChangesParaTextPrUnderlineType(Class, Old, New, Color)
+{
+	AscDFH.CChangesBaseLongProperty.call(this, Class, Old, New, Color);
+}
+CChangesParaTextPrUnderlineType.prototype = Object.create(AscDFH.CChangesBaseLongProperty.prototype);
+CChangesParaTextPrUnderlineType.prototype.constructor = CChangesParaTextPrUnderlineType;
+CChangesParaTextPrUnderlineType.prototype.Type = AscDFH.historyitem_TextPr_UnderlineType;
+CChangesParaTextPrUnderlineType.prototype.private_SetValue = function(Value)
+{
+	this.Class.Value.UnderlineType = Value;
+};
+CChangesParaTextPrUnderlineType.prototype.Merge = private_ParaTextPrChangesOnMergeValue;
 

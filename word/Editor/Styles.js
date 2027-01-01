@@ -13080,6 +13080,7 @@ function CTextPr()
     this.Italic     = undefined; // Наклонный текст
     this.Strikeout  = undefined; // Зачеркивание
     this.Underline  = undefined;
+	this.UnderlineType = undefined; // {Asc.UnderlineType}, makes sense only if Underline is true, undefined means the single line
     this.FontFamily = undefined;
     this.FontSize   = undefined;
     this.Color      = undefined;
@@ -13123,6 +13124,7 @@ CTextPr.prototype.Clear = function()
 	this.Italic     = undefined;
 	this.Strikeout  = undefined;
 	this.Underline  = undefined;
+	this.UnderlineType = undefined;
 	this.FontFamily = undefined;
 	this.FontSize   = undefined;
 	this.Color      = undefined;
@@ -13167,6 +13169,7 @@ CTextPr.prototype.Copy = function(bCopyPrChange, oPr)
 	TextPr.Italic    = this.Italic;
 	TextPr.Strikeout = this.Strikeout;
 	TextPr.Underline = this.Underline;
+	TextPr.UnderlineType = this.UnderlineType;
 
 	if (undefined != this.FontFamily)
 	{
@@ -13245,6 +13248,7 @@ CTextPr.prototype.createDuplicateForSmartArt = function(oPr)
 	TextPr.SmallCaps  = this.SmallCaps;
 
 	TextPr.Underline = this.Underline;
+	TextPr.UnderlineType = this.UnderlineType;
 	TextPr.Lang       = this.Lang.Copy();
 	TextPr.Spacing    = this.Spacing;
 	TextPr.RFonts     = this.RFonts.Copy()
@@ -13318,7 +13322,10 @@ CTextPr.prototype.Merge = function(TextPr)
 		this.Strikeout = TextPr.Strikeout;
 
 	if (undefined != TextPr.Underline)
+	{
 		this.Underline = TextPr.Underline;
+		this.UnderlineType = TextPr.UnderlineType;
+	}
 
 	if (undefined != TextPr.FontFamily && undefined !== TextPr.FontFamily.Name)
 	{
@@ -13452,9 +13459,15 @@ CTextPr.prototype.Apply = function(textPr)
 		this.Strikeout = textPr.Strikeout;
 	
 	if (null === textPr.Underline)
+	{
 		this.Underline = undefined;
+		this.UnderlineType = undefined;
+	}
 	else if (undefined !== textPr.Underline)
+	{
 		this.Underline = textPr.Underline;
+		this.UnderlineType = textPr.UnderlineType;
+	}
 
 	if (null === textPr.FontFamily)
 	{
@@ -13593,6 +13606,7 @@ CTextPr.prototype.InitDefault = function(nCompatibilityMode)
 	this.Bold       = false;
 	this.Italic     = false;
 	this.Underline  = false;
+	this.UnderlineType = undefined;
 	this.Strikeout  = false;
 	this.FontFamily = {
 		Name  : "Times New Roman",
@@ -13637,6 +13651,7 @@ CTextPr.prototype.Set_FromObject = function(TextPr, isUndefinedToNull)
 	this.Italic    = CheckUndefinedToNull(isUndefinedToNull, TextPr.Italic);
 	this.Strikeout = CheckUndefinedToNull(isUndefinedToNull, TextPr.Strikeout);
 	this.Underline = CheckUndefinedToNull(isUndefinedToNull, TextPr.Underline);
+	this.UnderlineType = TextPr.UnderlineType;
 
 	if (undefined !== TextPr.FontFamily)
 	{
@@ -13737,6 +13752,8 @@ CTextPr.prototype.Compare = function(TextPr)
 	// Underline
 	if (undefined !== this.Underline && this.Underline !== TextPr.Underline)
 		this.Underline = undefined;
+	if (undefined !== this.UnderlineType && this.UnderlineType !== TextPr.UnderlineType)
+		this.UnderlineType = undefined;
 
 	// FontFamily
 	if (undefined !== this.FontFamily && ( undefined === TextPr.FontFamily || this.FontFamily.Name !== TextPr.FontFamily.Name ))
@@ -14013,7 +14030,8 @@ CTextPr.prototype.Write_ToBinary = function(Writer)
 
 	if (undefined != this.Underline)
 	{
-		Writer.WriteBool(this.Underline);
+		// 0 - none, 1 - single line, otherwise 2 + Asc.UnderlineType
+		Writer.WriteByte(!this.Underline ? 0 : undefined === this.UnderlineType ? 1 : 2 + this.UnderlineType);
 		Flags |= 4;
 	}
 
@@ -14218,7 +14236,11 @@ CTextPr.prototype.Read_FromBinary = function(Reader)
 
 	// Underline
 	if (Flags & 4)
-		this.Underline = Reader.GetBool();
+	{
+		let underline = Reader.GetByte();
+		this.Underline = 0 !== underline;
+		this.UnderlineType = underline > 1 ? underline - 2 : undefined;
+	}
 
 	// Strikeout
 	if (Flags & 8)
@@ -14547,7 +14569,7 @@ CTextPr.prototype.Is_Equal = function(TextPr)
 	if (this.Strikeout !== TextPr.Strikeout)
 		return false;
 
-	if (this.Underline !== TextPr.Underline)
+	if (this.Underline !== TextPr.Underline || this.UnderlineType !== TextPr.UnderlineType)
 		return false;
 
 	if ((undefined === this.FontFamily && undefined !== TextPr.FontFamily) || (undefined !== this.FontFamily && (undefined === TextPr.FontFamily || this.FontFamily.Name !== TextPr.FontFamily.Name)))
@@ -14709,8 +14731,11 @@ CTextPr.prototype.GetDiff = function(oTextPr)
 	if (this.Strikeout !== oTextPr.Strikeout)
 		oResultTextPr.Strikeout = this.Strikeout;
 
-	if (this.Underline !== oTextPr.Underline)
+	if (this.Underline !== oTextPr.Underline || this.UnderlineType !== oTextPr.UnderlineType)
+	{
 		oResultTextPr.Underline = this.Underline;
+		oResultTextPr.UnderlineType = this.UnderlineType;
+	}
 
 	if (undefined !== this.FontSize && !IsEqualNullableFloatNumbers(this.FontSize, oTextPr.FontSize))
 		oResultTextPr.FontSize = this.FontSize;
@@ -15033,6 +15058,14 @@ CTextPr.prototype.SetShd = function(nType, nR, nG, nB)
 
 	this.Shd.Color.Set(nR, nG, nB);
 };
+/**
+ * @param type {Asc.UnderlineType}
+ */
+CTextPr.prototype.SetUnderlineFromType = function(type)
+{
+	this.Underline     = Asc.UnderlineType.None !== type;
+	this.UnderlineType = this.Underline && Asc.UnderlineType.Single !== type ? type : undefined;
+};
 CTextPr.prototype.SetLigatures = function(nType)
 {
 	this.Ligatures = nType;
@@ -15093,8 +15126,11 @@ CTextPr.prototype.GetDiffPrChange = function()
 	if (this.Strikeout !== PrChange.Strikeout)
 		TextPr.Strikeout = this.Strikeout;
 
-	if (this.Underline !== PrChange.Underline)
+	if (this.Underline !== PrChange.Underline || this.UnderlineType !== PrChange.UnderlineType)
+	{
 		TextPr.Underline = this.Underline;
+		TextPr.UnderlineType = this.UnderlineType;
+	}
 
 	if (undefined !== this.FontFamily && (undefined === PrChange.FontFamily || this.FontFamily.Name !== PrChange.FontFamily.Name))
 		TextPr.FontFamily = {Name : this.FontFamily.Name, Index : -1};

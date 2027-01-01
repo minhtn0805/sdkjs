@@ -276,7 +276,6 @@
 		{
 			case para_PageNum:
 			case para_PageCount:
-			case para_Tab:
 			case para_Text:
 			case para_Sym:
 			case para_FootnoteReference:
@@ -304,8 +303,11 @@
 						endX   = this.paraLineRange.CorrectX(endX);
 					}					
 					--this.Spaces;
-					this.addLines(startX, endX, undefined, oTextDrawerInfo);
+					this.addLines(startX, endX, undefined, oTextDrawerInfo, true);
 				}
+				break;
+			case para_Tab:
+				this.addLines(startX, endX, undefined, oTextDrawerInfo, true);
 				break;
 			case para_Drawing:
 				if (element.IsInline())
@@ -848,8 +850,10 @@
 	 * @param startX {number}
 	 * @param endX {number}
 	 * @param drawStrikeout {boolean}
+	 * @param oTextDrawerInfo
+	 * @param [isSpace=false] {boolean}
 	 */
-	ParagraphLineDrawState.prototype.addLines = function(startX, endX, drawStrikeout, oTextDrawerInfo)
+	ParagraphLineDrawState.prototype.addLines = function(startX, endX, drawStrikeout, oTextDrawerInfo, isSpace)
 	{
 		if (endX - startX < 0.001)
 			return;
@@ -883,9 +887,10 @@
 			else
 				this.Underline.Add(startX, endX, this.reviewColor, oTextDrawerInfo);
 		}
-		else if (this.isUnderline)
+		else if (this.isUnderline && !(isSpace && Asc.UnderlineType.Words === this.textPr.UnderlineType))
 		{
-			this.Underline.Add(startX, endX, this.color, oTextDrawerInfo, this.textPr);
+			let lines = Asc.UnderlineType.Double === this.textPr.UnderlineType ? this.DUnderline : this.Underline;
+			lines.Add(startX, endX, this.color, oTextDrawerInfo, this.textPr);
 		}
 	};
 	ParagraphLineDrawState.prototype.addCompositeInputLine = function(element, run, inRunPos)
