@@ -461,6 +461,51 @@
 		}
 		return edit.handled;
 	};
+	/**
+	 * Use the same input method in the text fields of the interface: search, replace and comments
+	 */
+	CTextInputPrototype.initVietInputFields = function()
+	{
+		if (!this.vietInput)
+			return;
+
+		const FIELDS = "#search-bar-text, #search-adv-text input, #search-adv-replace-text input, #comment-msg-new, textarea.msg-reply";
+		let ime = this.vietInput;
+		let isField = function(e) { return !!(ime.active && e.target && e.target.matches && e.target.matches(FIELDS)); };
+		let isOwnInput = false;
+
+		document.addEventListener("keydown", function(e)
+		{
+			if (!isField(e))
+				return;
+
+			let field = e.target;
+			let end   = field.selectionEnd;
+			// the cursor or the text could be changed without the keyboard
+			if (field.selectionStart !== end || !field.value.slice(0, end).endsWith(ime.word))
+				ime.reset();
+
+			let edit = ime.key(e);
+			if (0 !== edit.backspaces || "" !== edit.insert)
+			{
+				// execCommand keeps the undo history of the field and sends the "input" event
+				isOwnInput = true;
+				field.setSelectionRange(end - edit.backspaces, end);
+				document.execCommand(edit.insert ? "insertText" : "delete", false, edit.insert);
+				isOwnInput = false;
+			}
+			if (edit.handled)
+				e.preventDefault();
+		}, true);
+
+		document.addEventListener("input", function(e)
+		{
+			if (!isOwnInput && isField(e) && e.data && /^insert(Text|CompositionText)$/.test(e.inputType)
+				&& AscCommon.VietInput.hasWideLetter(e.data))
+				ime.noticeExternal(e.data);
+		}, true);
+		document.addEventListener("focusin", function() { ime.reset(); }, true);
+	};
 	CTextInputPrototype.resetVietInput = function()
 	{
 		if (this.vietInput)
@@ -1187,6 +1232,7 @@
 
 		this.HtmlArea.addEventListener("blur", function() { oThis.resetVietInput(); }, false);
 		document.addEventListener("mousedown", function() { oThis.resetVietInput(); }, true);
+		this.initVietInputFields();
 
 		this.Api.Input_UpdatePos();
 
