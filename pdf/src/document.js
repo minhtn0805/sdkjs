@@ -9276,6 +9276,16 @@ var CPresentation = CPresentation || function(){};
                 result = true;
                 break;
             }
+            case Asc.c_oAscDocumentShortcutType.IncreaseFontSizeByPoint: {
+                this.IncreaseDecreaseFontSize(1);
+                result = true;
+                break;
+            }
+            case Asc.c_oAscDocumentShortcutType.DecreaseFontSizeByPoint: {
+                this.IncreaseDecreaseFontSize(-1);
+                result = true;
+                break;
+            }
             case Asc.c_oAscDocumentShortcutType.PrintPreviewAndPrint: {
                 this.Api.onPrint();
                 result = true;

@@ -367,7 +367,31 @@ var c_oAscDocumentShortcutType = {
 	InsertLineBreakMultilineForm  : 145,
 	MoveToNextPage                : 146,
 	MoveToPreviousPage            : 147,
-	SmallCaps                     : 148
+	SmallCaps                     : 148,
+	ApplyNormalStyle              : 149,
+	PromoteHeading                : 150,
+	DemoteHeading                 : 151,
+	LineSpacingSingle             : 152,
+	LineSpacingDouble             : 153,
+	LineSpacingOneAndHalf         : 154,
+	IncreaseHangingIndent         : 155,
+	DecreaseHangingIndent         : 156,
+	ResetPara                     : 157,
+	ChangeCase                    : 158,
+	AllCaps                       : 159,
+	IncreaseFontSizeByPoint       : 160,
+	DecreaseFontSizeByPoint       : 161,
+	InsertDateField               : 162,
+	InsertTimeField               : 163,
+	ToggleFieldCodes              : 164,
+	ToggleAllFieldCodes           : 165,
+	MoveToPreviousParagraph       : 166,
+	MoveToNextParagraph           : 167,
+	SelectToPreviousParagraph     : 168,
+	SelectToNextParagraph         : 169,
+	ToggleTrackChanges            : 170,
+	GoToPage                      : 171,
+	WordCount                     : 172
 };
 
 var c_oAscDocumentRefenceToType = {
@@ -614,6 +638,30 @@ prot['Superscript']                   = prot.Superscript;
 prot['ApplyHeading1']                 = prot.ApplyHeading1;
 prot['ApplyHeading2']                 = prot.ApplyHeading2;
 prot['ApplyHeading3']                 = prot.ApplyHeading3;
+prot['ApplyNormalStyle']              = prot.ApplyNormalStyle;
+prot['PromoteHeading']                = prot.PromoteHeading;
+prot['DemoteHeading']                 = prot.DemoteHeading;
+prot['LineSpacingSingle']             = prot.LineSpacingSingle;
+prot['LineSpacingDouble']             = prot.LineSpacingDouble;
+prot['LineSpacingOneAndHalf']         = prot.LineSpacingOneAndHalf;
+prot['IncreaseHangingIndent']         = prot.IncreaseHangingIndent;
+prot['DecreaseHangingIndent']         = prot.DecreaseHangingIndent;
+prot['ResetPara']                     = prot.ResetPara;
+prot['ChangeCase']                    = prot.ChangeCase;
+prot['AllCaps']                       = prot.AllCaps;
+prot['IncreaseFontSizeByPoint']       = prot.IncreaseFontSizeByPoint;
+prot['DecreaseFontSizeByPoint']       = prot.DecreaseFontSizeByPoint;
+prot['InsertDateField']               = prot.InsertDateField;
+prot['InsertTimeField']               = prot.InsertTimeField;
+prot['ToggleFieldCodes']              = prot.ToggleFieldCodes;
+prot['ToggleAllFieldCodes']           = prot.ToggleAllFieldCodes;
+prot['MoveToPreviousParagraph']       = prot.MoveToPreviousParagraph;
+prot['MoveToNextParagraph']           = prot.MoveToNextParagraph;
+prot['SelectToPreviousParagraph']     = prot.SelectToPreviousParagraph;
+prot['SelectToNextParagraph']         = prot.SelectToNextParagraph;
+prot['ToggleTrackChanges']            = prot.ToggleTrackChanges;
+prot['GoToPage']                      = prot.GoToPage;
+prot['WordCount']                     = prot.WordCount;
 prot['ApplyListBullet']               = prot.ApplyListBullet;
 prot['ResetChar']                     = prot.ResetChar;
 prot['IncreaseFontSize']              = prot.IncreaseFontSize;

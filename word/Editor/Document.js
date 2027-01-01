@@ -6798,6 +6798,66 @@ CDocument.prototype.MoveCursorToEndPos = function(AddToSelect)
 	this.private_UpdateCursorXY(true, true);
 	this.ScrollToTarget();
 };
+/**
+ * Move the cursor to the start of the current/previous paragraph or to the start of the next paragraph
+ * @param isUp {boolean}
+ * @param isAddToSelect {boolean}
+ */
+CDocument.prototype.MoveCursorByParagraph = function(isUp, isAddToSelect)
+{
+	if (true === AscCommon.CollaborativeEditing.Get_GlobalLockSelection())
+		return;
+
+	this.ResetTextSelectionType();
+	this.private_UpdateTargetForCollaboration();
+
+	if (!isAddToSelect && this.IsSelectionUse())
+	{
+		if (isUp)
+			this.Controller.MoveCursorLeft(false, false);
+		else
+			this.Controller.MoveCursorRight(false, false);
+	}
+
+	let startParagraph = this.GetCurrentParagraph(true);
+	let prevParagraph  = null;
+	let prevPos        = null;
+	while (true)
+	{
+		if (isUp)
+			this.Controller.MoveCursorLeft(isAddToSelect, true);
+		else
+			this.Controller.MoveCursorRight(isAddToSelect, true);
+
+		let paragraph = this.GetCurrentParagraph(true);
+		if (!paragraph)
+			break;
+
+		let pos = paragraph.Get_ParaContentPos(paragraph.IsSelectionUse(), false);
+		if (paragraph === prevParagraph && 0 === pos.Compare(prevPos))
+			break;
+
+		if (isUp && paragraph.IsCursorAtBegin(pos))
+			break;
+
+		if (!isUp && paragraph !== startParagraph)
+		{
+			// The selection is extended past the first word of the next paragraph, return to its start
+			if (!paragraph.IsCursorAtBegin(pos))
+				this.Controller.MoveCursorToStartOfLine(isAddToSelect);
+			break;
+		}
+
+		prevParagraph = paragraph;
+		prevPos       = pos;
+	}
+
+	this.private_UpdateCursorXY(true, true);
+	this.Document_UpdateInterfaceState();
+	this.Document_UpdateRulersState();
+	this.Document_UpdateSelectionState();
+	this.ScrollToTarget();
+};
 CDocument.prototype.MoveCursorLeft = function(AddToSelect, Word)
 {
 	if (true === AscCommon.CollaborativeEditing.Get_GlobalLockSelection())
@@ -7161,6 +7221,187 @@ CDocument.prototype.SetParagraphStyle = function(sName, isCheckLinkedStyle)
 	this.Recalculate();
 	this.Document_UpdateSelectionState();
 	this.Document_UpdateInterfaceState();
+};
+/**
+ * Apply the default paragraph style (Normal) to the selected paragraphs
+ */
+CDocument.prototype.ApplyNormalStyle = function()
+{
+	let style = this.Styles.Get(this.Styles.GetDefaultParagraph());
+	if (!style || this.IsSelectionLocked(AscCommon.changestype_Paragraph_Properties))
+		return;
+
+	let styleName = style.GetName();
+	this.StartAction(AscDFH.historydescription_Document_SetParagraphStyle, null, null, {
+		name       : styleName,
+		use_select : this.IsSelectionUse()
+	});
+	this.SetParagraphStyle(styleName);
+	this.UpdateInterface();
+	this.FinalizeAction();
+};
+/**
+ * Promote or demote the selected paragraphs by one heading level
+ * Headings are moved between Heading 1 and Heading 9, list items change their list level,
+ * and any other paragraph becomes a heading relative to the closest heading above it
+ * @param isPromote {boolean}
+ */
+CDocument.prototype.ChangeHeadingLevel = function(isPromote)
+{
+	let paragraphs = this.GetSelectedParagraphs();
+	if (!paragraphs.length || this.IsSelectionLocked(AscCommon.changestype_Paragraph_Properties))
+		return;
+
+	let styles  = this.Styles;
+	let changes = [];
+	for (let i = 0; i < paragraphs.length; ++i)
+	{
+		let paragraph = paragraphs[i];
+		let level     = styles.GetHeadingLevelById(paragraph.GetParagraphStyle());
+		let newLevel  = level;
+		if (-1 !== level)
+		{
+			newLevel = Math.max(0, Math.min(8, level + (isPromote ? -1 : 1)));
+		}
+		else if (!paragraph.GetNumPr())
+		{
+			let prevLevel = -1;
+			for (let prev = paragraph.GetPrevParagraph(); prev && -1 === prevLevel; prev = prev.GetPrevParagraph())
+			{
+				prevLevel = styles.GetHeadingLevelById(prev.GetParagraphStyle());
+			}
+			newLevel = -1 === prevLevel ? 0 : Math.min(8, prevLevel + (isPromote ? 0 : 1));
+		}
+		changes.push({paragraph : paragraph, level : level, newLevel : newLevel});
+	}
+
+	this.StartAction(isPromote ? AscDFH.historydescription_Document_DecParagraphIndent : AscDFH.historydescription_Document_IncParagraphIndent);
+	for (let i = 0; i < changes.length; ++i)
+	{
+		let change = changes[i];
+		if (-1 === change.newLevel)
+			change.paragraph.IncreaseDecreaseIndent(!isPromote);
+		else if (change.level !== change.newLevel)
+			change.paragraph.SetParagraphStyleById(styles.GetDefaultHeading(change.newLevel));
+	}
+	this.Recalculate();
+	this.UpdateSelection();
+	this.UpdateInterface();
+	this.FinalizeAction();
+};
+/**
+ * Set a multiple line spacing for the selected paragraphs
+ * @param lines {number}
+ */
+CDocument.prototype.ApplyLineSpacing = function(lines)
+{
+	if (this.IsSelectionLocked(AscCommon.changestype_Paragraph_Properties))
+		return;
+
+	this.StartAction(AscDFH.historydescription_Document_SetParagraphLineSpacing, null, null, {type : Asc.linerule_Auto, value : lines});
+	this.SetParagraphSpacing({LineRule : Asc.linerule_Auto, Line : lines});
+	this.UpdateInterface();
+	this.FinalizeAction();
+};
+/**
+ * Move the left indent of the selected paragraphs to the next/previous default tab stop, the first line stays in place
+ * @param isIncrease {boolean}
+ */
+CDocument.prototype.ChangeHangingIndent = function(isIncrease)
+{
+	let paragraphs = this.GetSelectedParagraphs();
+	if (!paragraphs.length || this.IsSelectionLocked(AscCommon.changestype_Paragraph_Properties))
+		return;
+
+	const tab = AscCommonWord.Default_Tab_Stop;
+	const eps = 0.01;
+
+	this.StartAction(isIncrease ? AscDFH.historydescription_Document_IncParagraphIndent : AscDFH.historydescription_Document_DecParagraphIndent);
+	for (let i = 0; i < paragraphs.length; ++i)
+	{
+		let ind       = paragraphs[i].Get_CompiledPr2(false).ParaPr.Ind;
+		let left      = ind.Left;
+		let firstLine = left + ind.FirstLine;
+
+		if (isIncrease)
+			left = (Math.floor((left + eps) / tab) + 1) * tab;
+		else if (left > firstLine + eps)
+			left = Math.max(firstLine, (Math.ceil((left - eps) / tab) - 1) * tab);
+		else
+			continue;
+
+		paragraphs[i].Set_Ind({Left : left, FirstLine : firstLine - left}, false);
+	}
+	this.Recalculate();
+	this.UpdateSelection();
+	this.UpdateInterface();
+	this.FinalizeAction();
+};
+/**
+ * Remove the direct paragraph formatting, the paragraph style and the text formatting are kept
+ */
+CDocument.prototype.ResetDirectParagraphFormatting = function()
+{
+	let paragraphs = this.GetSelectedParagraphs();
+	if (!paragraphs.length || this.IsSelectionLocked(AscCommon.changestype_Paragraph_Properties))
+		return;
+
+	this.StartAction(AscDFH.historydescription_Document_SetParagraphIndent);
+	for (let i = 0; i < paragraphs.length; ++i)
+	{
+		paragraphs[i].ResetDirectParaPr();
+	}
+	this.Recalculate();
+	this.UpdateSelection();
+	this.UpdateInterface();
+	this.FinalizeAction();
+};
+/**
+ * Switch the selected text (or the current word) between lower case, capitalized and upper case
+ */
+CDocument.prototype.CycleTextCase = function()
+{
+	let state = null;
+	if (!this.IsSelectionUse())
+	{
+		state = this.SaveDocumentState(false);
+		this.SelectCurrentWord();
+	}
+
+	let text = this.IsTextSelectionUse() ? this.GetSelectedText(false) : "";
+	if (state)
+		this.LoadDocumentState(state);
+
+	if (!text)
+		return;
+
+	let lower = text.toLowerCase();
+	let upper = text.toUpperCase();
+	if (lower === upper)
+		return;
+
+	let caseType = Asc.c_oAscChangeTextCaseType.UpperCase;
+	if (text === upper)
+		caseType = Asc.c_oAscChangeTextCaseType.LowerCase;
+	else if (text === lower)
+		caseType = /[.!?\u2026]/.test(text) ? Asc.c_oAscChangeTextCaseType.SentenceCase : Asc.c_oAscChangeTextCaseType.CapitalizeWords;
+
+	this.ChangeTextCase(caseType);
+};
+/**
+ * Change the font size of every selected run by the given number of points
+ * @param points {number}
+ */
+CDocument.prototype.ChangeFontSizeByPoint = function(points)
+{
+	if (this.IsSelectionLocked(AscCommon.changestype_Paragraph_TextProperties))
+		return;
+
+	this.StartAction(points > 0 ? AscDFH.historydescription_Document_IncFontSize : AscDFH.historydescription_Document_DecFontSize);
+	this.IncreaseDecreaseFontSize(points);
+	this.Recalculate();
+	this.UpdateInterface();
+	this.FinalizeAction();
 };
 CDocument.prototype.SetParagraphContextualSpacing = function(Value)
 {
@@ -9380,7 +9621,10 @@ CDocument.prototype.OnKeyDown = function(e)
 					this.DrawingDocument.TargetStart();
 
 				this.DrawingDocument.UpdateTargetFromPaint = true;
-				this.MoveCursorUp(true === e.ShiftKey, true === e.CtrlKey);
+				if (e.CtrlKey && !bIsMacOs && (AscFormat.getTargetTextObject(this.DrawingObjects) || !this.DrawingObjects.selectedObjects.length))
+					this.MoveCursorByParagraph(true, true === e.ShiftKey);
+				else
+					this.MoveCursorUp(true === e.ShiftKey, true === e.CtrlKey);
 				this.private_CheckCursorPosInFillingFormMode();
 				this.CheckComplexFieldsInSelection(AscWord.Direction.BACKWARD);
 			}
@@ -9438,7 +9682,10 @@ CDocument.prototype.OnKeyDown = function(e)
 					this.DrawingDocument.TargetStart();
 
 				this.DrawingDocument.UpdateTargetFromPaint = true;
-				this.MoveCursorDown(true === e.ShiftKey, true === e.CtrlKey);
+				if (e.CtrlKey && !bIsMacOs && (AscFormat.getTargetTextObject(this.DrawingObjects) || !this.DrawingObjects.selectedObjects.length))
+					this.MoveCursorByParagraph(false, true === e.ShiftKey);
+				else
+					this.MoveCursorDown(true === e.ShiftKey, true === e.CtrlKey);
 				this.private_CheckCursorPosInFillingFormMode();
 				this.CheckComplexFieldsInSelection(AscWord.Direction.FORWARD);
 			}
@@ -9912,6 +10159,118 @@ CDocument.prototype.executeShortcut = function(type)
 				this.UpdateInterface();
 				this.FinalizeAction();
 			}
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.ApplyNormalStyle:
+		{
+			this.ApplyNormalStyle();
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.PromoteHeading:
+		{
+			this.ChangeHeadingLevel(true);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.DemoteHeading:
+		{
+			this.ChangeHeadingLevel(false);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.LineSpacingSingle:
+		{
+			this.ApplyLineSpacing(1);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.LineSpacingDouble:
+		{
+			this.ApplyLineSpacing(2);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.LineSpacingOneAndHalf:
+		{
+			this.ApplyLineSpacing(1.5);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.IncreaseHangingIndent:
+		{
+			this.ChangeHangingIndent(true);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.DecreaseHangingIndent:
+		{
+			this.ChangeHangingIndent(false);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.ResetPara:
+		{
+			this.ResetDirectParagraphFormatting();
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.ChangeCase:
+		{
+			this.CycleTextCase();
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.AllCaps:
+		{
+			let textPr = this.GetCalculatedTextPr();
+			if (textPr)
+			{
+				if (!this.IsSelectionLocked(AscCommon.changestype_Paragraph_TextProperties))
+				{
+					this.StartAction(AscDFH.historydescription_Document_SetTextCaps);
+					this.AddToParagraph(new ParaTextPr({Caps : textPr.Caps !== true, SmallCaps : false}));
+					this.UpdateInterface();
+					this.FinalizeAction();
+				}
+				result = true;
+			}
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.IncreaseFontSizeByPoint:
+		{
+			this.ChangeFontSizeByPoint(1);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.DecreaseFontSizeByPoint:
+		{
+			this.ChangeFontSizeByPoint(-1);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.InsertDateField:
+		{
+			this.AddDateTimeByShortcut(true);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.InsertTimeField:
+		{
+			this.AddDateTimeByShortcut(false);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.ToggleFieldCodes:
+		{
+			this.ToggleComplexFieldCodes();
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.ToggleAllFieldCodes:
+		{
+			this.ToggleAllComplexFieldCodes();
 			result = true;
 			break;
 		}
@@ -23907,7 +24266,11 @@ CDocument.prototype.AddDateTime = function(dateTimePr)
 			
 			this.StartAction(AscDFH.historydescription_Document_AddDateTimeField);
 
-			this.AddFieldWithInstruction("TIME \\@ \"" + dateTimePr.get_Format() + "\"", textPr);
+			let field = this.AddFieldWithInstruction("TIME \\@ \"" + dateTimePr.get_Format() + "\"", textPr);
+
+			// keep the cursor after the field, otherwise the following text is typed inside it
+			if (field && field.IsValid())
+				field.MoveCursorOutsideElement(false);
 
 			this.Recalculate();
 			this.UpdateInterface();
@@ -23925,6 +24288,27 @@ CDocument.prototype.AddDateTime = function(dateTimePr)
 
 		this.AddTextWithPr(dateTimePr.get_String(), oSettings);
 	}
+};
+/**
+ * Insert an updatable field with the current date or time in the default format of the text language
+ * @param isDate {boolean}
+ */
+CDocument.prototype.AddDateTimeByShortcut = function(isDate)
+{
+	let textPr = this.GetCalculatedTextPr();
+	let lang   = textPr && textPr.Lang ? textPr.Lang.Val : undefined;
+
+	let dateTimePr = new Asc.CAscDateTime();
+	dateTimePr.put_Lang(lang);
+	dateTimePr.put_Update(true);
+
+	let formats = dateTimePr.get_FormatsExamples();
+	let format  = formats[0];
+	if (!isDate)
+		format = formats.find(function(f) {return /[hH]/.test(f) && !/[dy]/.test(f);}) || "HH:mm";
+
+	dateTimePr.put_Format(format);
+	this.Api.asc_addDateTime(dateTimePr);
 };
 CDocument.prototype.ValidateComplexField = function(oComplexField)
 {
@@ -24202,6 +24586,42 @@ CDocument.prototype.ToggleComplexFieldCodes = function()
 	}
 	
 	fields[fields.length - 1].ToggleFieldCodes();
+};
+/**
+ * Show the codes of all complex fields, or hide them if all the codes are already shown
+ */
+CDocument.prototype.ToggleAllComplexFieldCodes = function()
+{
+	let fields = this.GetAllFields().filter(function(field)
+	{
+		return field instanceof AscWord.CComplexField && field.IsValid();
+	});
+	if (!fields.length)
+		return;
+
+	let isShow  = fields.some(function(field) {return !field.IsShowFieldCode();});
+	let changed = fields.filter(function(field) {return isShow !== field.IsShowFieldCode();});
+	let current = this.GetCurrentComplexFields().filter(function(field) {return -1 !== changed.indexOf(field);}).pop();
+
+	let paragraphs = [];
+	for (let i = 0; i < changed.length; ++i)
+	{
+		if (changed[i] === current)
+			continue;
+
+		changed[i].BeginChar.SetShowFieldCode(isShow);
+		paragraphs.push(changed[i].BeginChar.GetParagraph());
+	}
+
+	if (paragraphs.length)
+		this.RecalculateWithParams(this.GetHistory().getRecalcDataByElements(paragraphs));
+
+	// The cursor is moved out of the hidden part of the current field
+	if (current)
+		current.ToggleFieldCodes();
+
+	this.UpdateSelection();
+	this.UpdateInterface();
 };
 CDocument.prototype.GetComplexFieldById = function(fieldId)
 {

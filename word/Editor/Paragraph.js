@@ -11842,6 +11842,31 @@ Paragraph.prototype.Clear_Formatting = function()
 	// Надо пересчитать конечный стиль
 	this.CompiledPr.NeedRecalc = true;
 };
+/**
+ * Remove the direct paragraph settings, but keep the paragraph style
+ */
+Paragraph.prototype.ResetDirectParaPr = function()
+{
+	this.SetNumPr(undefined);
+	this.Set_ContextualSpacing(undefined);
+	this.Set_Ind(new CParaInd(), true);
+	this.Set_Align(undefined);
+	this.Set_KeepLines(undefined);
+	this.Set_KeepNext(undefined);
+	this.Set_PageBreakBefore(undefined);
+	this.Set_Spacing(new AscWord.ParaSpacing(), true);
+	this.Set_Shd(undefined, true);
+	this.Set_WidowControl(undefined);
+	this.Set_Tabs(undefined);
+	this.Set_Border(undefined, AscDFH.historyitem_Paragraph_Borders_Between);
+	this.Set_Border(undefined, AscDFH.historyitem_Paragraph_Borders_Bottom);
+	this.Set_Border(undefined, AscDFH.historyitem_Paragraph_Borders_Left);
+	this.Set_Border(undefined, AscDFH.historyitem_Paragraph_Borders_Right);
+	this.Set_Border(undefined, AscDFH.historyitem_Paragraph_Borders_Top);
+	this.SetOutlineLvl(undefined);
+
+	this.CompiledPr.NeedRecalc = true;
+};
 Paragraph.prototype.Clear_TextFormatting = function(bHighlight)
 {
 	var sDefHyperlink = null;
