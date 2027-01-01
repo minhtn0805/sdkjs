@@ -13752,8 +13752,10 @@ CTextPr.prototype.Compare = function(TextPr)
 	// Underline
 	if (undefined !== this.Underline && this.Underline !== TextPr.Underline)
 		this.Underline = undefined;
-	if (undefined !== this.UnderlineType && this.UnderlineType !== TextPr.UnderlineType)
+	if (!this.Underline)
 		this.UnderlineType = undefined;
+	else if (this.UnderlineType !== TextPr.UnderlineType)
+		this.UnderlineType = null; // both are underlined, but in a different way
 
 	// FontFamily
 	if (undefined !== this.FontFamily && ( undefined === TextPr.FontFamily || this.FontFamily.Name !== TextPr.FontFamily.Name ))
@@ -14031,7 +14033,7 @@ CTextPr.prototype.Write_ToBinary = function(Writer)
 	if (undefined != this.Underline)
 	{
 		// 0 - none, 1 - single line, otherwise 2 + Asc.UnderlineType
-		Writer.WriteByte(!this.Underline ? 0 : undefined === this.UnderlineType ? 1 : 2 + this.UnderlineType);
+		Writer.WriteByte(!this.Underline ? 0 : undefined === this.UnderlineType || null === this.UnderlineType ? 1 : 2 + this.UnderlineType);
 		Flags |= 4;
 	}
 
