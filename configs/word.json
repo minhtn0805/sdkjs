@@ -482,6 +482,10 @@
 			
 			"common/Native/native_graphics.js",
 
+			"word/Editor/MailMerge/fields.js",
+			"word/Editor/MailMerge/list-reader.js",
+			"word/Editor/MailMerge/document.js",
+
 			"word/Editor/document-visitor.js",
 			
 			"word/apiBuilder.js",
@@ -497,7 +501,8 @@
 			],
 			"common": [
 				"common/Local/common.js",
-				"word/Local/api.js"
+				"word/Local/api.js",
+				"word/Local/mailMerge.js"
 			]
 		},
 		"mobile": [
