@@ -3920,7 +3920,7 @@ PasteProcessor.prototype =
 			}
 			else
 			{
-				props = [sProps.sourceformatting/*, sProps.mergeFormatting*/, sProps.keepTextOnly];
+				props = AscWord.PasteFormattingMerger ? [sProps.sourceformatting, sProps.mergeFormatting, sProps.keepTextOnly] : [sProps.sourceformatting, sProps.keepTextOnly];
 			}
 
 			if (specialPasteHelper.specialPasteData && specialPasteHelper.specialPasteData.images && specialPasteHelper.specialPasteData.images.length && !(window["Asc"]["editor"] && window["Asc"]["editor"].isChartEditor)) {
@@ -3962,6 +3962,15 @@ PasteProcessor.prototype =
 		//we lose nested tables entirely
 		//to implement this, GetSelectedText function needs to be changed
 		//check which browsers may replace tabs with spaces when adding text to clipboard
+
+		if (Asc.c_oSpecialPasteProps.mergeFormatting === window['AscCommon'].g_specialPasteHelper.specialPasteProps)
+		{
+			if (!this.formattingMerger)
+				this.formattingMerger = new AscWord.PasteFormattingMerger(this.aContent, this.oLogicDocument, this.oDocument.GetDirectParaPr(), this.oDocument.GetDirectTextPr());
+
+			this.formattingMerger.convert(item);
+			return item;
+		}
 
 		var res = item;
 		var type = item.GetType();
@@ -4081,21 +4090,6 @@ PasteProcessor.prototype =
 
 				break;
 			}
-			case Asc.c_oSpecialPasteProps.mergeFormatting:
-			{
-				//ms for some reason ignores text fill during merge
-				if(pasteIntoParagraphPr)
-				{
-					paragraph.Pr.Merge(pasteIntoParagraphPr);
-					if(paragraph.TextPr)
-					{
-						paragraph.TextPr.Value.Merge(pasteIntoParaRunPr);
-					}
-				}
-				this._specialPasteParagraphContentConvert(paragraph.Content, pasteIntoParaRunPr);
-
-				break;
-			}
 		}
 
 		return res;
@@ -4192,23 +4186,6 @@ PasteProcessor.prototype =
 
 								break;
 							}
-						}
-					}
-				}
-
-				break;
-			}
-			case Asc.c_oSpecialPasteProps.mergeFormatting:
-			{
-				//ms for some reason ignores text fill during merge
-				if(pasteIntoParaRunPr)
-				{
-					for(var i = 0; i < paragraphContent.length; i++)
-					{
-						var elem = paragraphContent[i];
-						if(pasteIntoParaRunPr && elem.Pr)
-						{
-							elem.Pr.Merge(pasteIntoParaRunPr);
 						}
 					}
 				}

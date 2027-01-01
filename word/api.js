@@ -14992,8 +14992,8 @@ background-repeat: no-repeat;\
 			//TODO now don't analyze inner pasted content + place of paste. it can be slow. only simple options
 			if (_internal && _internal !== "" && _internal.indexOf("asc_internalData2;") === 0) {
 				// Default options for internal paste (see _specialPasteSetShowOptions in wordcopypaste.js)
-				// props = [sProps.sourceformatting, sProps.keepTextOnly];
-				allowedSpecialPasteProps = [sProps.sourceformatting, sProps.keepTextOnly];
+				// props = [sProps.sourceformatting, sProps.mergeFormatting, sProps.keepTextOnly];
+				allowedSpecialPasteProps = [sProps.sourceformatting, sProps.mergeFormatting, sProps.keepTextOnly];
 				if (_image) {
 					allowedSpecialPasteProps.push(sProps.picture);
 				}
@@ -15005,7 +15005,7 @@ background-repeat: no-repeat;\
 			
 			// HTML format (external source)
 			if (_html) {
-				allowedSpecialPasteProps = [sProps.sourceformatting, sProps.keepTextOnly];
+				allowedSpecialPasteProps = [sProps.sourceformatting, sProps.mergeFormatting, sProps.keepTextOnly];
 				if (_image) {
 					allowedSpecialPasteProps.push(sProps.picture);
 				}
