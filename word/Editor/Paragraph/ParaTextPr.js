@@ -137,7 +137,7 @@ ParaTextPr.prototype.Apply_TextPr = function(TextPr)
 		this.SetStrikeout(TextPr.Strikeout);
 
 	if (undefined !== TextPr.Underline)
-		this.SetUnderline(TextPr.Underline);
+		this.SetUnderline(TextPr.Underline, TextPr.UnderlineType);
 
 	if (undefined !== TextPr.FontSize)
 	{
@@ -320,16 +320,30 @@ ParaTextPr.prototype.SetStrikeout = function(Value)
 	AscCommon.History.Add(new CChangesParaTextPrStrikeout(this, this.Value.Strikeout, Value));
 	this.Value.Strikeout = Value;
 };
-ParaTextPr.prototype.SetUnderline = function(Value)
+/**
+ * @param Value {?boolean}
+ * @param [type=undefined] {?Asc.UnderlineType} undefined means the single line
+ */
+ParaTextPr.prototype.SetUnderline = function(Value, type)
 {
 	if (null === Value)
 		Value = undefined;
+
+	this.SetUnderlineType(true === Value && null !== type ? type : undefined);
 
 	if (this.Value.Underline === Value)
 		return;
 
 	AscCommon.History.Add(new CChangesParaTextPrUnderline(this, this.Value.Underline, Value));
 	this.Value.Underline = Value;
+};
+ParaTextPr.prototype.SetUnderlineType = function(type)
+{
+	if (this.Value.UnderlineType === type)
+		return;
+
+	AscCommon.History.Add(new CChangesParaTextPrUnderlineType(this, this.Value.UnderlineType, type));
+	this.Value.UnderlineType = type;
 };
 ParaTextPr.prototype.SetFontSize = function(Value)
 {

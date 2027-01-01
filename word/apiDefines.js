@@ -391,7 +391,12 @@ var c_oAscDocumentShortcutType = {
 	SelectToNextParagraph         : 169,
 	ToggleTrackChanges            : 170,
 	GoToPage                      : 171,
-	WordCount                     : 172
+	WordCount                     : 172,
+	RepeatLastAction              : 173,
+	DoubleUnderline               : 174,
+	WordsUnderline                : 175,
+	GoToLastEdit                  : 176,
+	OpenFontSettings              : 177
 };
 
 var c_oAscDocumentRefenceToType = {
@@ -662,6 +667,11 @@ prot['SelectToNextParagraph']         = prot.SelectToNextParagraph;
 prot['ToggleTrackChanges']            = prot.ToggleTrackChanges;
 prot['GoToPage']                      = prot.GoToPage;
 prot['WordCount']                     = prot.WordCount;
+prot['RepeatLastAction']             = prot.RepeatLastAction;
+prot['DoubleUnderline']              = prot.DoubleUnderline;
+prot['WordsUnderline']               = prot.WordsUnderline;
+prot['GoToLastEdit']                 = prot.GoToLastEdit;
+prot['OpenFontSettings']             = prot.OpenFontSettings;
 prot['ApplyListBullet']               = prot.ApplyListBullet;
 prot['ResetChar']                     = prot.ResetChar;
 prot['IncreaseFontSize']              = prot.IncreaseFontSize;

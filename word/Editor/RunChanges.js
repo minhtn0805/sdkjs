@@ -90,6 +90,7 @@ AscDFH.changesFactory[AscDFH.historyitem_ParaRun_Ligatures]             = CChang
 AscDFH.changesFactory[AscDFH.historyitem_ParaRun_CS]                    = CChangesRunCS;
 AscDFH.changesFactory[AscDFH.historyitem_ParaRun_RTL]                   = CChangesRunRTL;
 AscDFH.changesFactory[AscDFH.historyitem_ParaRun_MathMetaData]          = CChangesRunMathMetaData;
+AscDFH.changesFactory[AscDFH.historyitem_ParaRun_UnderlineType]         = CChangesRunUnderlineType;
 
 //----------------------------------------------------------------------------------------------------------------------
 // Карта зависимости изменений
@@ -184,7 +185,12 @@ AscDFH.changesRelationMap[AscDFH.historyitem_ParaRun_TextPr]            = [
 	AscDFH.historyitem_ParaRun_RFonts_EastAsia_Theme,
 	AscDFH.historyitem_ParaRun_Ligatures,
 	AscDFH.historyitem_ParaRun_CS,
-	AscDFH.historyitem_ParaRun_RTL
+	AscDFH.historyitem_ParaRun_RTL,
+	AscDFH.historyitem_ParaRun_UnderlineType
+];
+AscDFH.changesRelationMap[AscDFH.historyitem_ParaRun_UnderlineType] = [
+	AscDFH.historyitem_ParaRun_TextPr,
+	AscDFH.historyitem_ParaRun_UnderlineType
 ];
 AscDFH.changesRelationMap[AscDFH.historyitem_ParaRun_Unifill]           = [AscDFH.historyitem_ParaRun_TextPr, AscDFH.historyitem_ParaRun_Unifill];
 AscDFH.changesRelationMap[AscDFH.historyitem_ParaRun_Shd]               = [AscDFH.historyitem_ParaRun_TextPr, AscDFH.historyitem_ParaRun_Shd];
@@ -1670,6 +1676,11 @@ CChangesRunTextPr.prototype.Merge = function(oChange)
 			this.New.Underline = oChange.New;
 			break;
 		}
+		case AscDFH.historyitem_ParaRun_UnderlineType:
+		{
+			this.New.UnderlineType = oChange.New;
+			break;
+		}
 		case AscDFH.historyitem_ParaRun_FontSize:
 		{
 			this.New.FontSize = oChange.New;
@@ -2748,6 +2759,27 @@ CChangesRunLigatures.prototype.private_SetValue = function(Value)
 };
 CChangesRunLigatures.prototype.Merge = private_ParaRunChangesOnMergeTextPr;
 CChangesRunLigatures.prototype.CheckLock = private_ParagraphContentChangesCheckLock;
+/**
+ * @constructor
+ * @extends {AscDFH.CChangesBaseLongProperty}
+ */
+function CChangesRunUnderlineType(Class, Old, New, Color)
+{
+	AscDFH.CChangesBaseLongProperty.call(this, Class, Old, New, Color);
+}
+CChangesRunUnderlineType.prototype = Object.create(AscDFH.CChangesBaseLongProperty.prototype);
+CChangesRunUnderlineType.prototype.constructor = CChangesRunUnderlineType;
+CChangesRunUnderlineType.prototype.Type = AscDFH.historyitem_ParaRun_UnderlineType;
+CChangesRunUnderlineType.prototype.private_SetValue = function(Value)
+{
+	let oRun = this.Class;
+	oRun.Pr.UnderlineType = Value;
+
+	oRun.Recalc_CompiledPr(false);
+	oRun.private_UpdateTrackRevisionOnChangeTextPr(false);
+};
+CChangesRunUnderlineType.prototype.Merge = private_ParaRunChangesOnMergeTextPr;
+CChangesRunUnderlineType.prototype.CheckLock = private_ParagraphContentChangesCheckLock;
 /**
  * @constructor
  * @extends {AscDFH.CChangesBaseBoolProperty}

@@ -7965,7 +7965,7 @@ ParaRun.prototype.Apply_Pr = function(TextPr)
 		this.SetStrikeout(null === TextPr.Strikeout ? undefined : TextPr.Strikeout);
 
 	if (undefined !== TextPr.Underline)
-		this.SetUnderline(null === TextPr.Underline ? undefined : TextPr.Underline);
+		this.SetUnderline(null === TextPr.Underline ? undefined : TextPr.Underline, TextPr.UnderlineType);
 
 	if (undefined !== TextPr.FontSize)
 	{
@@ -8308,8 +8308,14 @@ ParaRun.prototype.Get_Strikeout = function()
 {
     return this.Get_CompiledPr(false).Strikeout;
 };
-ParaRun.prototype.SetUnderline = function(Value)
+/**
+ * @param Value {boolean | undefined}
+ * @param [type=undefined] {?Asc.UnderlineType} undefined means the single line
+ */
+ParaRun.prototype.SetUnderline = function(Value, type)
 {
+	this.SetUnderlineType(true === Value && null !== type ? type : undefined);
+
     if ( Value !== this.Pr.Underline )
     {
         var OldValue = this.Pr.Underline;
@@ -8321,6 +8327,16 @@ ParaRun.prototype.SetUnderline = function(Value)
         this.private_UpdateTrackRevisionOnChangeTextPr(true);
 		this.private_UpdatePresentationOutline();
     }
+};
+ParaRun.prototype.SetUnderlineType = function(type)
+{
+	if (type === this.Pr.UnderlineType)
+		return;
+
+	AscCommon.History.Add(new CChangesRunUnderlineType(this, this.Pr.UnderlineType, type, this.private_IsCollPrChangeMine()));
+	this.Pr.UnderlineType = type;
+	this.Recalc_CompiledPr(false);
+	this.private_UpdateTrackRevisionOnChangeTextPr(true);
 };
 ParaRun.prototype.Get_Underline = function()
 {

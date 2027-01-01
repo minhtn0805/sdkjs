@@ -94,6 +94,10 @@
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.InsertTimeField] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.ToggleFieldCodes] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.ToggleAllFieldCodes] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.RepeatLastAction] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.DoubleUnderline] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.WordsUnderline] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.GoToLastEdit] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.Strikeout] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.SmallCaps] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.InsertFootnoteNow] = true;
@@ -354,6 +358,11 @@
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.ToggleTrackChanges] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.ToggleTrackChanges, keyCodes.KeyE, true, true, false, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.GoToPage] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.GoToPage, keyCodes.KeyG, true, false, false, false), new AscShortcut(Asc.c_oAscDocumentShortcutType.GoToPage, keyCodes.F5, false, false, false, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.WordCount] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.WordCount, keyCodes.KeyG, true, true, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.OpenFontSettings] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.OpenFontSettings, keyCodes.KeyD, true, false, false, false), new AscShortcut(Asc.c_oAscDocumentShortcutType.OpenFontSettings, keyCodes.KeyF, true, true, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.RepeatLastAction] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.RepeatLastAction, keyCodes.F4, false, false, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.DoubleUnderline] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.DoubleUnderline, keyCodes.KeyD, true, true, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.WordsUnderline] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.WordsUnderline, keyCodes.KeyW, true, true, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.GoToLastEdit] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.GoToLastEdit, keyCodes.F5, false, true, false, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.LittleMoveObjectLeft] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.LittleMoveObjectLeft, keyCodes.ArrowLeft, true, false, false, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.LittleMoveObjectRight] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.LittleMoveObjectRight, keyCodes.ArrowRight, true, false, false, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.LittleMoveObjectUp] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.LittleMoveObjectUp, keyCodes.ArrowUp, true, false, false, false)];
@@ -613,6 +622,16 @@
 				return "GoToPage";
 			case Asc.c_oAscDocumentShortcutType.WordCount:
 				return "WordCount";
+			case Asc.c_oAscDocumentShortcutType.RepeatLastAction:
+				return "RepeatLastAction";
+			case Asc.c_oAscDocumentShortcutType.DoubleUnderline:
+				return "DoubleUnderline";
+			case Asc.c_oAscDocumentShortcutType.WordsUnderline:
+				return "WordsUnderline";
+			case Asc.c_oAscDocumentShortcutType.GoToLastEdit:
+				return "GoToLastEdit";
+			case Asc.c_oAscDocumentShortcutType.OpenFontSettings:
+				return "OpenFontSettings";
 			case Asc.c_oAscDocumentShortcutType.ApplyListBullet:
 				return "ApplyListBullet";
 			case Asc.c_oAscDocumentShortcutType.ResetChar:
@@ -962,6 +981,16 @@
 				return Asc.c_oAscDocumentShortcutType.GoToPage;
 			case "WordCount":
 				return Asc.c_oAscDocumentShortcutType.WordCount;
+			case "RepeatLastAction":
+				return Asc.c_oAscDocumentShortcutType.RepeatLastAction;
+			case "DoubleUnderline":
+				return Asc.c_oAscDocumentShortcutType.DoubleUnderline;
+			case "WordsUnderline":
+				return Asc.c_oAscDocumentShortcutType.WordsUnderline;
+			case "GoToLastEdit":
+				return Asc.c_oAscDocumentShortcutType.GoToLastEdit;
+			case "OpenFontSettings":
+				return Asc.c_oAscDocumentShortcutType.OpenFontSettings;
 			case "ApplyListBullet":
 				return Asc.c_oAscDocumentShortcutType.ApplyListBullet;
 			case "ResetChar":

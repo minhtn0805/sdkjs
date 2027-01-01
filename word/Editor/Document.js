@@ -1347,6 +1347,10 @@ function CDocument(DrawingDocument, isMainLogicDocument)
         DragDrop : { Flag : 0, Data : null }  // 0 - не drag-n-drop, и мы его проверяем, 1 - drag-n-drop, -1 - не проверять drag-n-drop
     };
 
+	this.RepeatAction      = new CDocumentRepeatAction(this);
+	this.EditPositions     = []; // the last edited places, the newest is the last one
+	this.EditPositionIndex = -1;
+
 	this.Action = {
 		Start           : false,
 		Depth           : 0,
@@ -2024,7 +2028,10 @@ CDocument.prototype.StartAction = function(nDescription, oSelectionState, flags,
 	this.sendEvent("asc_onUserActionStart");
 	
 	if (!this.Action.Start)
+	{
 		this.History.SaveRedoPoints();
+		this.RepeatAction.Start();
+	}
 	
 	let isNewPoint = false;
 	if (!this.Action.Start || this.IsMultiplePointAction())
@@ -2258,6 +2265,12 @@ CDocument.prototype.FinalizeAction = function(checkEmptyAction, additional)
 	{
 		this.StopFollowUser();
 		this.History.DiscardRedoPoints();
+
+		if (!this.Action.CancelAction)
+		{
+			this.RepeatAction.Finalize(this.Action.Description);
+			this.private_SaveEditPosition();
+		}
 		
 		if (!window['AscCommon'].g_specialPasteHelper.pasteStart
 			&& !window['AscCommon'].g_specialPasteHelper.doNotHideButtonOnFinalize)
@@ -10479,6 +10492,30 @@ CDocument.prototype.executeShortcut = function(type)
 		case Asc.c_oAscDocumentShortcutType.TrademarkSign:
 		{
 			this.private_AddSymbolByShortcut(0x2122);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.DoubleUnderline:
+		{
+			result = this.ToggleUnderlineType(Asc.UnderlineType.Double);
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.WordsUnderline:
+		{
+			result = this.ToggleUnderlineType(Asc.UnderlineType.Words);
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.RepeatLastAction:
+		{
+			if (!this.IsViewMode() && !this.IsViewModeInReview())
+				this.RepeatLastAction();
+
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.GoToLastEdit:
+		{
+			this.GoToLastEdit();
 			result = true;
 			break;
 		}
@@ -29925,6 +29962,232 @@ CDocumentLineNumbersInfo.prototype.private_Update = function()
 	{
 		this.Widths[nDigit] = g_oTextMeasurer.MeasureCode(0x0030 + nDigit).Width;
 	}
+};
+
+//----------------------------------------------------------------------------------------------------------------------
+// Repeat the last action
+//----------------------------------------------------------------------------------------------------------------------
+/**
+ * Remembers which CDocument methods were called during the last user action, to call them again in another place.
+ * Typed text isn't remembered.
+ * @param {CDocument} logicDocument
+ * @constructor
+ */
+function CDocumentRepeatAction(logicDocument)
+{
+	this.LogicDocument = logicDocument;
+
+	this.Depth   = 0;    // we save only external calls
+	this.Outer   = null; // the method which starts an action by itself
+	this.Current = [];
+	this.Last    = null;
+}
+CDocumentRepeatAction.prototype.Start = function()
+{
+	this.Current = this.Outer ? [this.Outer] : [];
+};
+CDocumentRepeatAction.prototype.Finalize = function(description)
+{
+	if (this.Current.length && AscDFH.historydescription_BuilderScript !== description)
+		this.Last = {Description : description, Calls : this.Current};
+
+	this.Current = [];
+};
+CDocumentRepeatAction.prototype.Add = function(name, args)
+{
+	let call = {Name : name, Args : Array.prototype.slice.call(args)};
+	if (this.LogicDocument.IsActionStarted())
+		this.Current.push(call);
+	else
+		this.Outer = call;
+};
+CDocumentRepeatAction.prototype.CanRepeat = function()
+{
+	return !!this.Last;
+};
+CDocumentRepeatAction.prototype.Repeat = function()
+{
+	let last          = this.Last;
+	let logicDocument = this.LogicDocument;
+	if (!last)
+		return false;
+
+	let isTable = last.Calls.some(function(call) {return CDocumentRepeatAction.Methods[call.Name].IsTable;});
+	if (isTable && !logicDocument.GetCurrentTablesStack().length)
+		return false;
+
+	if (logicDocument.IsSelectionLocked(isTable ? AscCommon.changestype_Table_Properties : AscCommon.changestype_Paragraph_Content)
+		|| (!isTable && logicDocument.IsSelectionLocked(AscCommon.changestype_Paragraph_Properties)))
+		return false;
+
+	if (AscDFH.historydescription_Document_TableRemoveColumn === last.Description)
+		logicDocument.SelectTable(c_oAscTableSelectionType.Column);
+
+	logicDocument.StartAction(last.Description);
+	last.Calls.forEach(function(call)
+	{
+		let args = call.Args;
+		if (args[0] instanceof AscWord.CRunBreak)
+			args = [args[0].Copy()];
+
+		logicDocument[call.Name].apply(logicDocument, args);
+	});
+	logicDocument.Recalculate();
+	logicDocument.UpdateSelection();
+	logicDocument.UpdateInterface();
+	logicDocument.FinalizeAction();
+	return true;
+};
+CDocumentRepeatAction.Methods = {
+	AddToParagraph                 : {Check : function(item)
+		{
+			return item && (para_TextPr === item.Type || (item instanceof AscWord.CRunBreak && !item.IsLineBreak()));
+		}},
+	ClearParagraphFormatting       : {},
+	Document_Format_Paste          : {},
+	SetParagraphAlign              : {},
+	SetParagraphSpacing            : {},
+	SetParagraphIndent             : {},
+	SetParagraphTabs               : {},
+	SetParagraphShd                : {},
+	SetParagraphStyle              : {},
+	SetParagraphNumbering          : {},
+	SetParagraphContextualSpacing  : {},
+	SetParagraphPageBreakBefore    : {},
+	SetParagraphKeepLines          : {},
+	SetParagraphKeepNext           : {},
+	SetParagraphBorders            : {},
+	SetParagraphHighlight          : {},
+	IncreaseDecreaseFontSize       : {},
+	IncreaseDecreaseIndent         : {},
+	ChangeTextCase                 : {},
+	ChangeHeadingLevel             : {},
+	ChangeHangingIndent            : {},
+	ChangeFontSizeByPoint          : {},
+	ResetDirectParagraphFormatting : {},
+	AddInlineTable                 : {},
+	AddTableRow                    : {IsTable : true},
+	AddTableColumn                 : {IsTable : true},
+	RemoveTableRow                 : {IsTable : true},
+	RemoveTableColumn              : {IsTable : true},
+	RemoveTableCells               : {IsTable : true},
+	MergeTableCells                : {IsTable : true},
+	SplitTableCells                : {IsTable : true}
+};
+Object.keys(CDocumentRepeatAction.Methods).forEach(function(name)
+{
+	let method = CDocument.prototype[name];
+	let check  = CDocumentRepeatAction.Methods[name].Check;
+
+	CDocument.prototype[name] = function()
+	{
+		let repeat = this.RepeatAction;
+		if (0 === repeat.Depth && (!check || check(arguments[0])))
+			repeat.Add(name, arguments);
+
+		++repeat.Depth;
+		try
+		{
+			return method.apply(this, arguments);
+		}
+		finally
+		{
+			--repeat.Depth;
+			if (0 === repeat.Depth)
+				repeat.Outer = null;
+		}
+	};
+});
+/**
+ * Redo the undone action if there is any, otherwise do the last action again in the current position
+ */
+CDocument.prototype.RepeatLastAction = function()
+{
+	if (this.History.Can_Redo())
+		this.Document_Redo();
+	else
+		this.RepeatAction.Repeat();
+};
+/**
+ * Turn on the specified underline or turn it off if it's already applied
+ * @param type {Asc.UnderlineType}
+ * @returns {boolean}
+ */
+CDocument.prototype.ToggleUnderlineType = function(type)
+{
+	let textPr = this.GetCalculatedTextPr();
+	if (!textPr)
+		return false;
+
+	if (this.IsSelectionLocked(AscCommon.changestype_Paragraph_TextProperties))
+		return true;
+
+	let isApply = !(true === textPr.Underline && type === textPr.UnderlineType);
+	this.StartAction(AscDFH.historydescription_Document_SetTextUnderlineHotKey, null, null, isApply);
+	this.AddToParagraph(new ParaTextPr({Underline : isApply, UnderlineType : isApply ? type : undefined}));
+	this.UpdateInterface();
+	this.FinalizeAction();
+	return true;
+};
+//----------------------------------------------------------------------------------------------------------------------
+// Return to the places of the last edits
+//----------------------------------------------------------------------------------------------------------------------
+CDocument.prototype.private_SaveEditPosition = function()
+{
+	let paragraph = this.GetCurrentParagraph();
+	if (!paragraph)
+		return;
+
+	let run = paragraph.Get_ElementByPos(paragraph.Get_ParaContentPos(false, false, false));
+	if (!(run instanceof AscWord.Run))
+		return;
+
+	// Edits in one paragraph are considered as one place
+	this.EditPositions = this.EditPositions.filter(function(pos) {return pos.Paragraph !== paragraph;});
+	this.EditPositions.push({Paragraph : paragraph, Run : run, Pos : run.State.ContentPos});
+	if (this.EditPositions.length > 3)
+		this.EditPositions.shift();
+
+	this.EditPositionIndex = -1;
+};
+/**
+ * Move the cursor to the place of the last edit, every next call moves it to the previous one (up to 3 places)
+ */
+CDocument.prototype.GoToLastEdit = function()
+{
+	let positions = this.EditPositions.filter(function(pos) {return pos.Paragraph.IsUseInDocument();});
+	if (positions.length !== this.EditPositions.length)
+	{
+		this.EditPositions     = positions;
+		this.EditPositionIndex = -1;
+	}
+
+	let count = positions.length;
+	if (!count)
+		return;
+
+	let index = -1 === this.EditPositionIndex ? count - 1 : (this.EditPositionIndex + count - 1) % count;
+	if (-1 === this.EditPositionIndex && count > 1 && this.GetCurrentParagraph() === positions[index].Paragraph)
+		--index;
+
+	this.EditPositionIndex = index;
+
+	let pos = positions[index];
+	this.RemoveSelection();
+	if (pos.Run.IsUseInDocument() && pos.Run.GetParagraph() === pos.Paragraph)
+	{
+		pos.Run.Make_ThisElementCurrent(false);
+		pos.Run.SetCursorPosition(Math.min(pos.Pos, pos.Run.GetElementsCount()));
+	}
+	else
+	{
+		pos.Paragraph.MoveCursorToStartPos(false);
+		pos.Paragraph.Document_SetThisElementCurrent(false);
+	}
+
+	this.RecalculateCurPos(true, true);
+	this.UpdateSelection();
+	this.UpdateInterface();
 };
 
 //-------------------------------------------------------------export---------------------------------------------------
