@@ -2030,7 +2030,7 @@ CDocument.prototype.StartAction = function(nDescription, oSelectionState, flags,
 	if (!this.Action.Start)
 	{
 		this.History.SaveRedoPoints();
-		this.RepeatAction.Start();
+		this.RepeatAction.Start(nDescription);
 	}
 	
 	let isNewPoint = false;
@@ -30112,17 +30112,126 @@ function CDocumentRepeatAction(logicDocument)
 	this.Outer   = null; // the method which starts an action by itself
 	this.Current = [];
 	this.Last    = null;
+
+	this.Typing     = null;  // {Paragraph, Start, End} place of the text which is being typed
+	this.IsTyping   = false; // is the current action a part of typing
+	this.IsRepeated = false;
 }
-CDocumentRepeatAction.prototype.Start = function()
+CDocumentRepeatAction.prototype.Start = function(description)
 {
-	this.Current = this.Outer ? [this.Outer] : [];
+	this.Current  = this.Outer ? [this.Outer] : [];
+	this.IsTyping = this.StartTyping(description);
 };
 CDocumentRepeatAction.prototype.Finalize = function(description)
 {
+	if (this.IsTyping && !this.IsRepeated)
+		this.UpdateTyping();
+	else
+		this.Typing = null;
+
 	if (this.Current.length && AscDFH.historydescription_BuilderScript !== description)
 		this.Last = {Description : description, Calls : this.Current};
 
 	this.Current = [];
+};
+/**
+ * Check if the action is a part of typing. Typing is continued while the cursor stays right after the typed text
+ * @param description {number}
+ * @returns {boolean}
+ */
+CDocumentRepeatAction.prototype.StartTyping = function(description)
+{
+	let isContinue = false; // the action can only change the text typed before
+	switch (description)
+	{
+		case AscDFH.historydescription_Document_AddLetter:
+		case AscDFH.historydescription_Document_SpaceButton:
+		case AscDFH.historydescription_Document_CompositeInput:
+			break;
+		case AscDFH.historydescription_Document_BackSpaceButton:
+			if (this.LogicDocument.IsSelectionUse())
+				return false;
+			break;
+		case AscDFH.historydescription_Document_CorrectEnterText:
+		case AscDFH.historydescription_Document_CompositeInputReplace:
+		case AscDFH.historydescription_Document_AutoCorrectCommon:
+		case AscDFH.historydescription_Document_AutoCorrectFirstLetterOfSentence:
+		case AscDFH.historydescription_Document_AutoCorrectHyphensWithDash:
+		case AscDFH.historydescription_Document_AutoCorrectSmartQuotes:
+			isContinue = true;
+			break;
+		default:
+			return false;
+	}
+
+	let logicDocument = this.LogicDocument;
+	let paragraph     = logicDocument.GetCurrentParagraph(false, false, {FirstInSelection : true});
+	if (!paragraph)
+		return false;
+
+	let isSelection = logicDocument.IsSelectionUse() && paragraph.IsSelectionUse();
+	let pos         = this.GetOffset(paragraph, isSelection);
+	if (this.Typing && paragraph === this.Typing.Paragraph && (isContinue || (!isSelection && pos === this.Typing.End)))
+	{
+		if (isSelection)
+			this.Typing.Start = Math.min(this.Typing.Start, pos);
+
+		return true;
+	}
+
+	if (isContinue || AscDFH.historydescription_Document_BackSpaceButton === description)
+		return false;
+
+	this.Typing = {Paragraph : paragraph, Start : pos, End : pos};
+	return true;
+};
+CDocumentRepeatAction.prototype.UpdateTyping = function()
+{
+	let typing = this.Typing;
+	if (!typing || this.LogicDocument.GetCurrentParagraph() !== typing.Paragraph)
+	{
+		this.Typing = null;
+		return;
+	}
+
+	typing.End = this.GetOffset(typing.Paragraph, false);
+
+	let text   = [];
+	let offset = 0;
+	typing.Paragraph.CheckRunContent(function(run, startPos, endPos)
+	{
+		for (let pos = Math.max(startPos, startPos + typing.Start - offset), end = Math.min(endPos, startPos + typing.End - offset); pos < end; ++pos)
+		{
+			let item = run.GetElement(pos);
+			if (item.IsText() || item.IsSpace())
+				text.push(item.GetCodePoint());
+		}
+		offset += endPos - startPos;
+		return offset >= typing.End;
+	});
+
+	if (text.length)
+		this.Last = {Text : text, Calls : []};
+};
+/**
+ * Number of the elements before the cursor or before the start of the selection
+ */
+CDocumentRepeatAction.prototype.GetOffset = function(paragraph, isSelection)
+{
+	let endPos = paragraph.getCurrentPos();
+	if (isSelection)
+	{
+		endPos = paragraph.getSelectionStartPos();
+		if (endPos.Compare(paragraph.getSelectionEndPos()) > 0)
+			endPos = paragraph.getSelectionEndPos();
+	}
+
+	let offset = 0;
+	paragraph.CheckRunContent(function(run, startPos, endPos)
+	{
+		offset += endPos - startPos;
+	}, null, endPos);
+	return offset;
 };
 CDocumentRepeatAction.prototype.Add = function(name, args)
 {
@@ -30142,6 +30251,19 @@ CDocumentRepeatAction.prototype.Repeat = function()
 	let logicDocument = this.LogicDocument;
 	if (!last)
 		return false;
+
+	if (last.Text)
+	{
+		this.IsRepeated = true;
+		try
+		{
+			return logicDocument.EnterText(last.Text);
+		}
+		finally
+		{
+			this.IsRepeated = false;
+		}
+	}
 
 	let isTable = last.Calls.some(function(call) {return CDocumentRepeatAction.Methods[call.Name].IsTable;});
 	if (isTable && !logicDocument.GetCurrentTablesStack().length)
