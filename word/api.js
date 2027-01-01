@@ -3449,6 +3449,31 @@ background-repeat: no-repeat;\
 	/*----------------------------------------------------------------*/
 	/*functions for working with font*/
 	/*setters*/
+	/**
+	 * Returns a working copy of the text properties of the selection for the "Font" dialog. Changes are applied by asc_ApplyFontEditor.
+	 * @returns {?AscWord.FontEditor}
+	 */
+	asc_docs_api.prototype.asc_GetFontEditor = function()
+	{
+		let logicDocument = this.private_GetLogicDocument();
+		let textPr        = logicDocument ? logicDocument.GetCalculatedTextPr() : null;
+		return textPr ? new AscWord.FontEditor(logicDocument, textPr) : null;
+	};
+	/**
+	 * @param {AscWord.FontEditor} fontEditor
+	 */
+	asc_docs_api.prototype.asc_ApplyFontEditor = function(fontEditor)
+	{
+		if (!fontEditor || !fontEditor.IsChanged())
+			return;
+
+		// the new font can be absent in the document
+		let fontFamily = fontEditor.Changes.FontFamily;
+		AscCommon.g_font_loader.LoadFonts(fontFamily ? [fontFamily.Name] : [], function()
+		{
+			fontEditor.Apply();
+		});
+	};
 	asc_docs_api.prototype.put_TextPrFontName = function(name)
 	{
 		var loader   = AscCommon.g_font_loader;
@@ -15245,6 +15270,8 @@ background-repeat: no-repeat;\
 	asc_docs_api.prototype['asc_SelectSearchElement']                   = asc_docs_api.prototype.asc_SelectSearchElement;
 	asc_docs_api.prototype['sync_ReplaceAllCallback']                   = asc_docs_api.prototype.sync_ReplaceAllCallback;
 	asc_docs_api.prototype['sync_SearchEndCallback']                    = asc_docs_api.prototype.sync_SearchEndCallback;
+	asc_docs_api.prototype['asc_GetFontEditor']                         = asc_docs_api.prototype.asc_GetFontEditor;
+	asc_docs_api.prototype['asc_ApplyFontEditor']                       = asc_docs_api.prototype.asc_ApplyFontEditor;
 	asc_docs_api.prototype['put_TextPrFontName']                        = asc_docs_api.prototype.put_TextPrFontName;
 	asc_docs_api.prototype['put_TextPrFontSize']                        = asc_docs_api.prototype.put_TextPrFontSize;
 	asc_docs_api.prototype['put_TextPrBold']                            = asc_docs_api.prototype.put_TextPrBold;
