@@ -11686,6 +11686,116 @@ CDocument.prototype.Add_NewStyle = function(oStyle)
 	}
 };
 /**
+ * @param {string} styleName
+ * @returns {?AscWord.StyleEditor}
+ */
+CDocument.prototype.GetStyleEditor = function(styleName)
+{
+	let styleManager = this.GetStyleManager();
+	let style        = styleManager.Get(styleManager.GetStyleIdByName(styleName));
+	if (!style || (AscWord.styletype_Paragraph !== style.GetType() && AscWord.styletype_Character !== style.GetType()))
+		return null;
+
+	return new AscWord.StyleEditor(this, style);
+};
+/**
+ * Write changes from the working copy to the document as a single action
+ * @param {AscWord.StyleEditor} editor
+ * @returns {boolean}
+ */
+CDocument.prototype.ApplyStyleEditor = function(editor)
+{
+	let styleManager = this.GetStyleManager();
+	let style        = styleManager.Get(editor.StyleId);
+
+	// The style could be removed by another user while the dialog was opened
+	if (!style)
+		return false;
+
+	let additional = null;
+	if (undefined !== editor.DefaultTab)
+	{
+		additional = {
+			Type      : AscCommon.changestype_2_Element_and_Type,
+			Element   : this,
+			CheckType : AscCommon.changestype_Document_SectPr
+		};
+	}
+
+	if (this.IsSelectionLocked(AscCommon.changestype_Document_Styles, additional))
+		return false;
+
+	this.StartAction(AscDFH.historydescription_Document_AddNewStyle);
+
+	let oldName = style.GetName();
+	let link    = styleManager.Get(style.GetLink());
+
+	if (oldName !== editor.Name)
+	{
+		style.Set_Name(editor.Name);
+		if (link && link.GetName() && 0 === link.GetName().indexOf(oldName))
+			link.Set_Name(editor.Name + link.GetName().substring(oldName.length));
+	}
+
+	// Another user could change styles, so check the links once again
+	let basedOn = editor.private_CheckStyleId(editor.BasedOn);
+	if (basedOn !== editor.private_CheckStyleId(style.GetBasedOn()) && !editor.private_IsDerived(basedOn))
+		style.Set_BasedOn(basedOn);
+
+	let next = editor.private_CheckStyleId(editor.Next);
+	if (next !== editor.private_CheckStyleId(style.GetNext()))
+		style.Set_Next(next);
+
+	if (editor.QFormat !== (true === style.GetQFormat()))
+		style.Set_QFormat(editor.QFormat);
+
+	if (!style.GetTextPr().IsEqual(editor.TextPr))
+	{
+		style.Set_TextPr(editor.TextPr);
+
+		// Linked styles have the same text properties
+		if (link && link.GetType() !== style.GetType())
+			link.Set_TextPr(editor.TextPr);
+	}
+
+	style.Set_ParaPr(editor.ParaPr);
+
+	if (undefined !== editor.DefaultTab)
+		this.Set_DocumentDefaultTab(editor.DefaultTab);
+
+	// Recalculate everything that depends on this style
+	let paragraphs = AscWord.styletype_Paragraph === style.GetType() ? style.GetRelatedParagraphs().slice() : [];
+
+	let charStyle = AscWord.styletype_Character === style.GetType() ? style : link;
+	if (charStyle && AscWord.styletype_Character === charStyle.GetType())
+	{
+		let charStyles = styleManager.private_GetAllBasedStylesId(charStyle.GetId());
+		this.CheckAllRunContent(function(run)
+		{
+			let paragraph = run.GetParagraph();
+			if (paragraph && -1 !== charStyles.indexOf(run.GetRStyle()) && -1 === paragraphs.indexOf(paragraph))
+				paragraphs.push(paragraph);
+		});
+	}
+
+	paragraphs.forEach(function(paragraph)
+	{
+		paragraph.RecalcCompiledPr();
+		paragraph.Recalc_RunsCompiledPr();
+		paragraph.Refresh_RecalcData2(0);
+	});
+
+	styleManager.Update_Interface(style.GetId());
+	if (link)
+		styleManager.Update_Interface(link.GetId());
+
+	this.Recalculate();
+	this.UpdateInterface();
+	this.UpdateSelection();
+	this.FinalizeAction();
+	return true;
+};
+/**
  * Удаляем заданный стиль по имени.
  */
 CDocument.prototype.Remove_Style = function(sStyleName)
