@@ -1030,6 +1030,12 @@ ParaRun.prototype.private_CheckLanguageBeforeAdd = function(oNewRun, oLogicDocum
 	{
 		var nRequiredLanguage = oApi.asc_getKeyboardLanguage();
 		var nCurrentLanguage  = this.Get_CompiledPr(false).Lang.Val;
+
+		// Vietnamese is normally typed on an English layout through an input method (UniKey, for example),
+		// so the English layout is not a reason to change the language of Vietnamese text
+		if (lcid_enUS === nRequiredLanguage && lcid_viVN === nCurrentLanguage)
+			return oNewRun;
+
 		if (-1 !== nRequiredLanguage && nRequiredLanguage !== nCurrentLanguage)
 		{
 			var oNewLang = new CLang();
