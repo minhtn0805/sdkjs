@@ -173,6 +173,17 @@
 				if (undefined !== options["enabled"])
 					vietInput.setEnabled(options["enabled"]);
 			};
+
+			// The system reports the layout (usually English) used under the input method. The text is Vietnamese while
+			// our method is turned on, even if it is suspended: then UniKey or another method is typing Vietnamese
+			let getKeyboardLanguage = api.asc_getKeyboardLanguage;
+			if (getKeyboardLanguage)
+			{
+				api.asc_getKeyboardLanguage = api["asc_getKeyboardLanguage"] = function()
+				{
+					return vietInput.options.enabled ? lcid_viVN : getKeyboardLanguage.call(api);
+				};
+			}
 		}
 	}
 
