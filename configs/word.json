@@ -183,6 +183,7 @@
 			"word/Editor/Styles/para-spacing.js",
 			"word/Editor/Styles.js",
 			"word/Editor/Styles/style-editor.js",
+			"word/Editor/paste-formatting-merger.js",
 			"word/Math/math-settings.js",
 			"word/Editor/StructuredDocumentTags/sdt-settings.js",
 			"word/Editor/DocumentSettings.js",
