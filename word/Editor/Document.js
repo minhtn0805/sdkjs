@@ -2266,6 +2266,11 @@ CDocument.prototype.FinalizeAction = function(checkEmptyAction, additional)
 		this.StopFollowUser();
 		this.History.DiscardRedoPoints();
 
+		// The document has been changed, so the modified state has to be updated even if the action itself
+		// doesn't request it. UpdateInterface does it on its own
+		if (!this.Action.UpdateInterface)
+			this.Action.UpdateUndoRedo = true;
+
 		if (!this.Action.CancelAction)
 		{
 			this.RepeatAction.Finalize(this.Action.Description);
