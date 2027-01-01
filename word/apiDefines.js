@@ -380,7 +380,18 @@ var c_oAscDocumentShortcutType = {
 	ChangeCase                    : 158,
 	AllCaps                       : 159,
 	IncreaseFontSizeByPoint       : 160,
-	DecreaseFontSizeByPoint       : 161
+	DecreaseFontSizeByPoint       : 161,
+	InsertDateField               : 162,
+	InsertTimeField               : 163,
+	ToggleFieldCodes              : 164,
+	ToggleAllFieldCodes           : 165,
+	MoveToPreviousParagraph       : 166,
+	MoveToNextParagraph           : 167,
+	SelectToPreviousParagraph     : 168,
+	SelectToNextParagraph         : 169,
+	ToggleTrackChanges            : 170,
+	GoToPage                      : 171,
+	WordCount                     : 172
 };
 
 var c_oAscDocumentRefenceToType = {
@@ -640,6 +651,17 @@ prot['ChangeCase']                    = prot.ChangeCase;
 prot['AllCaps']                       = prot.AllCaps;
 prot['IncreaseFontSizeByPoint']       = prot.IncreaseFontSizeByPoint;
 prot['DecreaseFontSizeByPoint']       = prot.DecreaseFontSizeByPoint;
+prot['InsertDateField']               = prot.InsertDateField;
+prot['InsertTimeField']               = prot.InsertTimeField;
+prot['ToggleFieldCodes']              = prot.ToggleFieldCodes;
+prot['ToggleAllFieldCodes']           = prot.ToggleAllFieldCodes;
+prot['MoveToPreviousParagraph']       = prot.MoveToPreviousParagraph;
+prot['MoveToNextParagraph']           = prot.MoveToNextParagraph;
+prot['SelectToPreviousParagraph']     = prot.SelectToPreviousParagraph;
+prot['SelectToNextParagraph']         = prot.SelectToNextParagraph;
+prot['ToggleTrackChanges']            = prot.ToggleTrackChanges;
+prot['GoToPage']                      = prot.GoToPage;
+prot['WordCount']                     = prot.WordCount;
 prot['ApplyListBullet']               = prot.ApplyListBullet;
 prot['ResetChar']                     = prot.ResetChar;
 prot['IncreaseFontSize']              = prot.IncreaseFontSize;

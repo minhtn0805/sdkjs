@@ -6798,6 +6798,66 @@ CDocument.prototype.MoveCursorToEndPos = function(AddToSelect)
 	this.private_UpdateCursorXY(true, true);
 	this.ScrollToTarget();
 };
+/**
+ * Move the cursor to the start of the current/previous paragraph or to the start of the next paragraph
+ * @param isUp {boolean}
+ * @param isAddToSelect {boolean}
+ */
+CDocument.prototype.MoveCursorByParagraph = function(isUp, isAddToSelect)
+{
+	if (true === AscCommon.CollaborativeEditing.Get_GlobalLockSelection())
+		return;
+
+	this.ResetTextSelectionType();
+	this.private_UpdateTargetForCollaboration();
+
+	if (!isAddToSelect && this.IsSelectionUse())
+	{
+		if (isUp)
+			this.Controller.MoveCursorLeft(false, false);
+		else
+			this.Controller.MoveCursorRight(false, false);
+	}
+
+	let startParagraph = this.GetCurrentParagraph(true);
+	let prevParagraph  = null;
+	let prevPos        = null;
+	while (true)
+	{
+		if (isUp)
+			this.Controller.MoveCursorLeft(isAddToSelect, true);
+		else
+			this.Controller.MoveCursorRight(isAddToSelect, true);
+
+		let paragraph = this.GetCurrentParagraph(true);
+		if (!paragraph)
+			break;
+
+		let pos = paragraph.Get_ParaContentPos(paragraph.IsSelectionUse(), false);
+		if (paragraph === prevParagraph && 0 === pos.Compare(prevPos))
+			break;
+
+		if (isUp && paragraph.IsCursorAtBegin(pos))
+			break;
+
+		if (!isUp && paragraph !== startParagraph)
+		{
+			// The selection is extended past the first word of the next paragraph, return to its start
+			if (!paragraph.IsCursorAtBegin(pos))
+				this.Controller.MoveCursorToStartOfLine(isAddToSelect);
+			break;
+		}
+
+		prevParagraph = paragraph;
+		prevPos       = pos;
+	}
+
+	this.private_UpdateCursorXY(true, true);
+	this.Document_UpdateInterfaceState();
+	this.Document_UpdateRulersState();
+	this.Document_UpdateSelectionState();
+	this.ScrollToTarget();
+};
 CDocument.prototype.MoveCursorLeft = function(AddToSelect, Word)
 {
 	if (true === AscCommon.CollaborativeEditing.Get_GlobalLockSelection())
@@ -9561,7 +9621,10 @@ CDocument.prototype.OnKeyDown = function(e)
 					this.DrawingDocument.TargetStart();
 
 				this.DrawingDocument.UpdateTargetFromPaint = true;
-				this.MoveCursorUp(true === e.ShiftKey, true === e.CtrlKey);
+				if (e.CtrlKey && !bIsMacOs && (AscFormat.getTargetTextObject(this.DrawingObjects) || !this.DrawingObjects.selectedObjects.length))
+					this.MoveCursorByParagraph(true, true === e.ShiftKey);
+				else
+					this.MoveCursorUp(true === e.ShiftKey, true === e.CtrlKey);
 				this.private_CheckCursorPosInFillingFormMode();
 				this.CheckComplexFieldsInSelection(AscWord.Direction.BACKWARD);
 			}
@@ -9619,7 +9682,10 @@ CDocument.prototype.OnKeyDown = function(e)
 					this.DrawingDocument.TargetStart();
 
 				this.DrawingDocument.UpdateTargetFromPaint = true;
-				this.MoveCursorDown(true === e.ShiftKey, true === e.CtrlKey);
+				if (e.CtrlKey && !bIsMacOs && (AscFormat.getTargetTextObject(this.DrawingObjects) || !this.DrawingObjects.selectedObjects.length))
+					this.MoveCursorByParagraph(false, true === e.ShiftKey);
+				else
+					this.MoveCursorDown(true === e.ShiftKey, true === e.CtrlKey);
 				this.private_CheckCursorPosInFillingFormMode();
 				this.CheckComplexFieldsInSelection(AscWord.Direction.FORWARD);
 			}
@@ -10181,6 +10247,30 @@ CDocument.prototype.executeShortcut = function(type)
 		case Asc.c_oAscDocumentShortcutType.DecreaseFontSizeByPoint:
 		{
 			this.ChangeFontSizeByPoint(-1);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.InsertDateField:
+		{
+			this.AddDateTimeByShortcut(true);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.InsertTimeField:
+		{
+			this.AddDateTimeByShortcut(false);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.ToggleFieldCodes:
+		{
+			this.ToggleComplexFieldCodes();
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.ToggleAllFieldCodes:
+		{
+			this.ToggleAllComplexFieldCodes();
 			result = true;
 			break;
 		}
@@ -24176,7 +24266,11 @@ CDocument.prototype.AddDateTime = function(dateTimePr)
 			
 			this.StartAction(AscDFH.historydescription_Document_AddDateTimeField);
 
-			this.AddFieldWithInstruction("TIME \\@ \"" + dateTimePr.get_Format() + "\"", textPr);
+			let field = this.AddFieldWithInstruction("TIME \\@ \"" + dateTimePr.get_Format() + "\"", textPr);
+
+			// keep the cursor after the field, otherwise the following text is typed inside it
+			if (field && field.IsValid())
+				field.MoveCursorOutsideElement(false);
 
 			this.Recalculate();
 			this.UpdateInterface();
@@ -24194,6 +24288,27 @@ CDocument.prototype.AddDateTime = function(dateTimePr)
 
 		this.AddTextWithPr(dateTimePr.get_String(), oSettings);
 	}
+};
+/**
+ * Insert an updatable field with the current date or time in the default format of the text language
+ * @param isDate {boolean}
+ */
+CDocument.prototype.AddDateTimeByShortcut = function(isDate)
+{
+	let textPr = this.GetCalculatedTextPr();
+	let lang   = textPr && textPr.Lang ? textPr.Lang.Val : undefined;
+
+	let dateTimePr = new Asc.CAscDateTime();
+	dateTimePr.put_Lang(lang);
+	dateTimePr.put_Update(true);
+
+	let formats = dateTimePr.get_FormatsExamples();
+	let format  = formats[0];
+	if (!isDate)
+		format = formats.find(function(f) {return /[hH]/.test(f) && !/[dy]/.test(f);}) || "HH:mm";
+
+	dateTimePr.put_Format(format);
+	this.Api.asc_addDateTime(dateTimePr);
 };
 CDocument.prototype.ValidateComplexField = function(oComplexField)
 {
@@ -24471,6 +24586,42 @@ CDocument.prototype.ToggleComplexFieldCodes = function()
 	}
 	
 	fields[fields.length - 1].ToggleFieldCodes();
+};
+/**
+ * Show the codes of all complex fields, or hide them if all the codes are already shown
+ */
+CDocument.prototype.ToggleAllComplexFieldCodes = function()
+{
+	let fields = this.GetAllFields().filter(function(field)
+	{
+		return field instanceof AscWord.CComplexField && field.IsValid();
+	});
+	if (!fields.length)
+		return;
+
+	let isShow  = fields.some(function(field) {return !field.IsShowFieldCode();});
+	let changed = fields.filter(function(field) {return isShow !== field.IsShowFieldCode();});
+	let current = this.GetCurrentComplexFields().filter(function(field) {return -1 !== changed.indexOf(field);}).pop();
+
+	let paragraphs = [];
+	for (let i = 0; i < changed.length; ++i)
+	{
+		if (changed[i] === current)
+			continue;
+
+		changed[i].BeginChar.SetShowFieldCode(isShow);
+		paragraphs.push(changed[i].BeginChar.GetParagraph());
+	}
+
+	if (paragraphs.length)
+		this.RecalculateWithParams(this.GetHistory().getRecalcDataByElements(paragraphs));
+
+	// The cursor is moved out of the hidden part of the current field
+	if (current)
+		current.ToggleFieldCodes();
+
+	this.UpdateSelection();
+	this.UpdateInterface();
 };
 CDocument.prototype.GetComplexFieldById = function(fieldId)
 {

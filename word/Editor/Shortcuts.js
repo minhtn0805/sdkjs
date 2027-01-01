@@ -90,6 +90,10 @@
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.AllCaps] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.IncreaseFontSizeByPoint] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.DecreaseFontSizeByPoint] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.InsertDateField] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.InsertTimeField] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.ToggleFieldCodes] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.ToggleAllFieldCodes] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.Strikeout] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.SmallCaps] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.InsertFootnoteNow] = true;
@@ -295,7 +299,7 @@
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.MoveToEndLine].push(new AscShortcut(Asc.c_oAscDocumentShortcutType.MoveToEndLine, keyCodes.ArrowRight, false, false, false, true));
 	} else {
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.OpenFilePanel] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.OpenFilePanel, keyCodes.KeyF, false, false, true, false)];
-		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.OpenCommentField] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.OpenCommentField, keyCodes.KeyH, false, false, true, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.OpenCommentField] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.OpenCommentField, keyCodes.KeyM, true, false, true, false), new AscShortcut(Asc.c_oAscDocumentShortcutType.OpenCommentField, keyCodes.KeyH, false, false, true, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.OpenChatPanel] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.OpenChatPanel, keyCodes.KeyQ, false, false, true, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.MoveToStartPreviousPage] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.MoveToStartPreviousPage, keyCodes.PageUp, true, false, true, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.MoveToStartNextPage] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.MoveToStartNextPage, keyCodes.PageDown, true, false, true, false)];
@@ -334,6 +338,22 @@
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.Subscript] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.Subscript, keyCodes.KeyMinus, true, true, false, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.Superscript] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.Superscript, keyCodes.KeyEqual, true, true, false, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.NonBreakingHyphen] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.NonBreakingHyphen, keyCodes.KeyMinus, false, true, true, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.Save] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.Save, keyCodes.KeyS, true, false, false, false), new AscShortcut(Asc.c_oAscDocumentShortcutType.Save, keyCodes.F12, false, true, false, false), new AscShortcut(Asc.c_oAscDocumentShortcutType.Save, keyCodes.F2, false, true, true, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.SaveAs] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.SaveAs, keyCodes.F12, false, false, false, false), new AscShortcut(Asc.c_oAscDocumentShortcutType.SaveAs, keyCodes.KeyS, true, true, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.PrintPreviewAndPrint] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.PrintPreviewAndPrint, keyCodes.KeyP, true, false, false, false), new AscShortcut(Asc.c_oAscDocumentShortcutType.PrintPreviewAndPrint, keyCodes.F2, true, false, false, false), new AscShortcut(Asc.c_oAscDocumentShortcutType.PrintPreviewAndPrint, keyCodes.F12, true, true, false, false), new AscShortcut(Asc.c_oAscDocumentShortcutType.PrintPreviewAndPrint, keyCodes.KeyI, true, false, true, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.InsertPageNumber] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.InsertPageNumber, keyCodes.KeyP, false, true, true, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.InsertDateField] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.InsertDateField, keyCodes.KeyD, false, true, true, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.InsertTimeField] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.InsertTimeField, keyCodes.KeyT, false, true, true, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.ToggleFieldCodes] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.ToggleFieldCodes, keyCodes.F9, false, true, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.ToggleAllFieldCodes] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.ToggleAllFieldCodes, keyCodes.F9, false, false, true, false)];
+		// These actions are handled in CDocument.OnKeyDown or in the interface, here they are only listed
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.MoveToPreviousParagraph] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.MoveToPreviousParagraph, keyCodes.ArrowUp, true, false, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.MoveToNextParagraph] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.MoveToNextParagraph, keyCodes.ArrowDown, true, false, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.SelectToPreviousParagraph] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.SelectToPreviousParagraph, keyCodes.ArrowUp, true, true, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.SelectToNextParagraph] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.SelectToNextParagraph, keyCodes.ArrowDown, true, true, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.ToggleTrackChanges] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.ToggleTrackChanges, keyCodes.KeyE, true, true, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.GoToPage] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.GoToPage, keyCodes.KeyG, true, false, false, false), new AscShortcut(Asc.c_oAscDocumentShortcutType.GoToPage, keyCodes.F5, false, false, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.WordCount] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.WordCount, keyCodes.KeyG, true, true, false, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.LittleMoveObjectLeft] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.LittleMoveObjectLeft, keyCodes.ArrowLeft, true, false, false, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.LittleMoveObjectRight] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.LittleMoveObjectRight, keyCodes.ArrowRight, true, false, false, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.LittleMoveObjectUp] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.LittleMoveObjectUp, keyCodes.ArrowUp, true, false, false, false)];
@@ -356,7 +376,7 @@
 			c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.OpenExistingFile] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.OpenExistingFile, keyCodes.KeyO, false, false, false, true)];
 			c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.CloseFile] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.CloseFile, keyCodes.KeyW, false, false, false, true)];
 		} else {
-			c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.OpenExistingFile] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.OpenExistingFile, keyCodes.KeyO, true, false, false, false)];
+			c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.OpenExistingFile] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.OpenExistingFile, keyCodes.KeyO, true, false, false, false), new AscShortcut(Asc.c_oAscDocumentShortcutType.OpenExistingFile, keyCodes.F12, true, false, false, false)];
 			c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.CloseFile] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.CloseFile, keyCodes.KeyW, true, false, false, false), new AscShortcut(Asc.c_oAscDocumentShortcutType.CloseFile, keyCodes.F4, true, false, false, false)];
 		}
 	}
@@ -571,6 +591,28 @@
 				return "IncreaseFontSizeByPoint";
 			case Asc.c_oAscDocumentShortcutType.DecreaseFontSizeByPoint:
 				return "DecreaseFontSizeByPoint";
+			case Asc.c_oAscDocumentShortcutType.InsertDateField:
+				return "InsertDateField";
+			case Asc.c_oAscDocumentShortcutType.InsertTimeField:
+				return "InsertTimeField";
+			case Asc.c_oAscDocumentShortcutType.ToggleFieldCodes:
+				return "ToggleFieldCodes";
+			case Asc.c_oAscDocumentShortcutType.ToggleAllFieldCodes:
+				return "ToggleAllFieldCodes";
+			case Asc.c_oAscDocumentShortcutType.MoveToPreviousParagraph:
+				return "MoveToPreviousParagraph";
+			case Asc.c_oAscDocumentShortcutType.MoveToNextParagraph:
+				return "MoveToNextParagraph";
+			case Asc.c_oAscDocumentShortcutType.SelectToPreviousParagraph:
+				return "SelectToPreviousParagraph";
+			case Asc.c_oAscDocumentShortcutType.SelectToNextParagraph:
+				return "SelectToNextParagraph";
+			case Asc.c_oAscDocumentShortcutType.ToggleTrackChanges:
+				return "ToggleTrackChanges";
+			case Asc.c_oAscDocumentShortcutType.GoToPage:
+				return "GoToPage";
+			case Asc.c_oAscDocumentShortcutType.WordCount:
+				return "WordCount";
 			case Asc.c_oAscDocumentShortcutType.ApplyListBullet:
 				return "ApplyListBullet";
 			case Asc.c_oAscDocumentShortcutType.ResetChar:
@@ -898,6 +940,28 @@
 				return Asc.c_oAscDocumentShortcutType.IncreaseFontSizeByPoint;
 			case "DecreaseFontSizeByPoint":
 				return Asc.c_oAscDocumentShortcutType.DecreaseFontSizeByPoint;
+			case "InsertDateField":
+				return Asc.c_oAscDocumentShortcutType.InsertDateField;
+			case "InsertTimeField":
+				return Asc.c_oAscDocumentShortcutType.InsertTimeField;
+			case "ToggleFieldCodes":
+				return Asc.c_oAscDocumentShortcutType.ToggleFieldCodes;
+			case "ToggleAllFieldCodes":
+				return Asc.c_oAscDocumentShortcutType.ToggleAllFieldCodes;
+			case "MoveToPreviousParagraph":
+				return Asc.c_oAscDocumentShortcutType.MoveToPreviousParagraph;
+			case "MoveToNextParagraph":
+				return Asc.c_oAscDocumentShortcutType.MoveToNextParagraph;
+			case "SelectToPreviousParagraph":
+				return Asc.c_oAscDocumentShortcutType.SelectToPreviousParagraph;
+			case "SelectToNextParagraph":
+				return Asc.c_oAscDocumentShortcutType.SelectToNextParagraph;
+			case "ToggleTrackChanges":
+				return Asc.c_oAscDocumentShortcutType.ToggleTrackChanges;
+			case "GoToPage":
+				return Asc.c_oAscDocumentShortcutType.GoToPage;
+			case "WordCount":
+				return Asc.c_oAscDocumentShortcutType.WordCount;
 			case "ApplyListBullet":
 				return Asc.c_oAscDocumentShortcutType.ApplyListBullet;
 			case "ResetChar":
