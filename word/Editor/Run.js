@@ -9408,6 +9408,10 @@ function FontSize_IncreaseDecreaseValue(bIncrease, Value)
 
     var Sizes = [8,9,10,11,12,14,16,18,20,22,24,26,28,36,48,72];
 
+    // A number instead of a boolean changes the size by exactly that number of points
+    if ( "number" === typeof bIncrease )
+        return Math.max( 1, Math.min( 300, Value + bIncrease ) );
+
     var NewValue = Value;
     if ( true === bIncrease )
     {

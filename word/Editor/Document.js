@@ -7229,6 +7229,120 @@ CDocument.prototype.ChangeHeadingLevel = function(isPromote)
 	this.UpdateInterface();
 	this.FinalizeAction();
 };
+/**
+ * Set a multiple line spacing for the selected paragraphs
+ * @param lines {number}
+ */
+CDocument.prototype.ApplyLineSpacing = function(lines)
+{
+	if (this.IsSelectionLocked(AscCommon.changestype_Paragraph_Properties))
+		return;
+
+	this.StartAction(AscDFH.historydescription_Document_SetParagraphLineSpacing, null, null, {type : Asc.linerule_Auto, value : lines});
+	this.SetParagraphSpacing({LineRule : Asc.linerule_Auto, Line : lines});
+	this.UpdateInterface();
+	this.FinalizeAction();
+};
+/**
+ * Move the left indent of the selected paragraphs to the next/previous default tab stop, the first line stays in place
+ * @param isIncrease {boolean}
+ */
+CDocument.prototype.ChangeHangingIndent = function(isIncrease)
+{
+	let paragraphs = this.GetSelectedParagraphs();
+	if (!paragraphs.length || this.IsSelectionLocked(AscCommon.changestype_Paragraph_Properties))
+		return;
+
+	const tab = AscCommonWord.Default_Tab_Stop;
+	const eps = 0.01;
+
+	this.StartAction(isIncrease ? AscDFH.historydescription_Document_IncParagraphIndent : AscDFH.historydescription_Document_DecParagraphIndent);
+	for (let i = 0; i < paragraphs.length; ++i)
+	{
+		let ind       = paragraphs[i].Get_CompiledPr2(false).ParaPr.Ind;
+		let left      = ind.Left;
+		let firstLine = left + ind.FirstLine;
+
+		if (isIncrease)
+			left = (Math.floor((left + eps) / tab) + 1) * tab;
+		else if (left > firstLine + eps)
+			left = Math.max(firstLine, (Math.ceil((left - eps) / tab) - 1) * tab);
+		else
+			continue;
+
+		paragraphs[i].Set_Ind({Left : left, FirstLine : firstLine - left}, false);
+	}
+	this.Recalculate();
+	this.UpdateSelection();
+	this.UpdateInterface();
+	this.FinalizeAction();
+};
+/**
+ * Remove the direct paragraph formatting, the paragraph style and the text formatting are kept
+ */
+CDocument.prototype.ResetDirectParagraphFormatting = function()
+{
+	let paragraphs = this.GetSelectedParagraphs();
+	if (!paragraphs.length || this.IsSelectionLocked(AscCommon.changestype_Paragraph_Properties))
+		return;
+
+	this.StartAction(AscDFH.historydescription_Document_SetParagraphIndent);
+	for (let i = 0; i < paragraphs.length; ++i)
+	{
+		paragraphs[i].ResetDirectParaPr();
+	}
+	this.Recalculate();
+	this.UpdateSelection();
+	this.UpdateInterface();
+	this.FinalizeAction();
+};
+/**
+ * Switch the selected text (or the current word) between lower case, capitalized and upper case
+ */
+CDocument.prototype.CycleTextCase = function()
+{
+	let state = null;
+	if (!this.IsSelectionUse())
+	{
+		state = this.SaveDocumentState(false);
+		this.SelectCurrentWord();
+	}
+
+	let text = this.IsTextSelectionUse() ? this.GetSelectedText(false) : "";
+	if (state)
+		this.LoadDocumentState(state);
+
+	if (!text)
+		return;
+
+	let lower = text.toLowerCase();
+	let upper = text.toUpperCase();
+	if (lower === upper)
+		return;
+
+	let caseType = Asc.c_oAscChangeTextCaseType.UpperCase;
+	if (text === upper)
+		caseType = Asc.c_oAscChangeTextCaseType.LowerCase;
+	else if (text === lower)
+		caseType = /[.!?\u2026]/.test(text) ? Asc.c_oAscChangeTextCaseType.SentenceCase : Asc.c_oAscChangeTextCaseType.CapitalizeWords;
+
+	this.ChangeTextCase(caseType);
+};
+/**
+ * Change the font size of every selected run by the given number of points
+ * @param points {number}
+ */
+CDocument.prototype.ChangeFontSizeByPoint = function(points)
+{
+	if (this.IsSelectionLocked(AscCommon.changestype_Paragraph_TextProperties))
+		return;
+
+	this.StartAction(points > 0 ? AscDFH.historydescription_Document_IncFontSize : AscDFH.historydescription_Document_DecFontSize);
+	this.IncreaseDecreaseFontSize(points);
+	this.Recalculate();
+	this.UpdateInterface();
+	this.FinalizeAction();
+};
 CDocument.prototype.SetParagraphContextualSpacing = function(Value)
 {
 	this.Controller.SetParagraphContextualSpacing(Value);
@@ -9997,6 +10111,76 @@ CDocument.prototype.executeShortcut = function(type)
 		case Asc.c_oAscDocumentShortcutType.DemoteHeading:
 		{
 			this.ChangeHeadingLevel(false);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.LineSpacingSingle:
+		{
+			this.ApplyLineSpacing(1);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.LineSpacingDouble:
+		{
+			this.ApplyLineSpacing(2);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.LineSpacingOneAndHalf:
+		{
+			this.ApplyLineSpacing(1.5);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.IncreaseHangingIndent:
+		{
+			this.ChangeHangingIndent(true);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.DecreaseHangingIndent:
+		{
+			this.ChangeHangingIndent(false);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.ResetPara:
+		{
+			this.ResetDirectParagraphFormatting();
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.ChangeCase:
+		{
+			this.CycleTextCase();
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.AllCaps:
+		{
+			let textPr = this.GetCalculatedTextPr();
+			if (textPr)
+			{
+				if (!this.IsSelectionLocked(AscCommon.changestype_Paragraph_TextProperties))
+				{
+					this.StartAction(AscDFH.historydescription_Document_SetTextCaps);
+					this.AddToParagraph(new ParaTextPr({Caps : textPr.Caps !== true, SmallCaps : false}));
+					this.UpdateInterface();
+					this.FinalizeAction();
+				}
+				result = true;
+			}
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.IncreaseFontSizeByPoint:
+		{
+			this.ChangeFontSizeByPoint(1);
+			result = true;
+			break;
+		}
+		case Asc.c_oAscDocumentShortcutType.DecreaseFontSizeByPoint:
+		{
+			this.ChangeFontSizeByPoint(-1);
 			result = true;
 			break;
 		}

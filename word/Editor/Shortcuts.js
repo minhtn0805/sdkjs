@@ -80,6 +80,16 @@
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.ApplyNormalStyle] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.PromoteHeading] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.DemoteHeading] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.LineSpacingSingle] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.LineSpacingDouble] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.LineSpacingOneAndHalf] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.IncreaseHangingIndent] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.DecreaseHangingIndent] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.ResetPara] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.ChangeCase] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.AllCaps] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.IncreaseFontSizeByPoint] = true;
+	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.DecreaseFontSizeByPoint] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.Strikeout] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.SmallCaps] = true;
 	c_oAscUnlockedShortcutActionTypes[Asc.c_oAscDocumentShortcutType.InsertFootnoteNow] = true;
@@ -301,13 +311,29 @@
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.PasteTextWithoutFormat] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.PasteTextWithoutFormat, keyCodes.KeyV, true, true, false, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.SelectRightWord] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.SelectRightWord, keyCodes.ArrowRight, true, true, false, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.SelectLeftWord] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.SelectLeftWord, keyCodes.ArrowLeft, true, true, false, false)];
-		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.Strikeout] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.Strikeout, keyCodes.Digit5, true, false, false, false)];
+		// Word has no default shortcut for strikeout, Ctrl+5 is used for the line spacing
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.Strikeout] = [];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.ApplyHeading1] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.ApplyHeading1, keyCodes.Digit1, true, false, true, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.ApplyHeading2] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.ApplyHeading2, keyCodes.Digit2, true, false, true, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.ApplyHeading3] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.ApplyHeading3, keyCodes.Digit3, true, false, true, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.ApplyNormalStyle] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.ApplyNormalStyle, keyCodes.KeyN, true, true, false, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.PromoteHeading] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.PromoteHeading, keyCodes.ArrowLeft, false, true, true, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.DemoteHeading] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.DemoteHeading, keyCodes.ArrowRight, false, true, true, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.LineSpacingSingle] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.LineSpacingSingle, keyCodes.Digit1, true, false, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.LineSpacingDouble] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.LineSpacingDouble, keyCodes.Digit2, true, false, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.LineSpacingOneAndHalf] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.LineSpacingOneAndHalf, keyCodes.Digit5, true, false, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.IncreaseHangingIndent] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.IncreaseHangingIndent, keyCodes.KeyT, true, false, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.DecreaseHangingIndent] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.DecreaseHangingIndent, keyCodes.KeyT, true, true, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.ResetPara] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.ResetPara, keyCodes.KeyQ, true, false, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.ChangeCase] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.ChangeCase, keyCodes.F3, false, true, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.AllCaps] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.AllCaps, keyCodes.KeyA, true, true, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.IncreaseFontSizeByPoint] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.IncreaseFontSizeByPoint, keyCodes.BracketRight, true, false, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.DecreaseFontSizeByPoint] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.DecreaseFontSizeByPoint, keyCodes.BracketLeft, true, false, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.IncreaseFontSize] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.IncreaseFontSize, keyCodes.Period, true, true, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.DecreaseFontSize] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.DecreaseFontSize, keyCodes.Comma, true, true, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.Subscript] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.Subscript, keyCodes.KeyMinus, true, true, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.Superscript] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.Superscript, keyCodes.KeyEqual, true, true, false, false)];
+		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.NonBreakingHyphen] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.NonBreakingHyphen, keyCodes.KeyMinus, false, true, true, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.LittleMoveObjectLeft] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.LittleMoveObjectLeft, keyCodes.ArrowLeft, true, false, false, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.LittleMoveObjectRight] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.LittleMoveObjectRight, keyCodes.ArrowRight, true, false, false, false)];
 		c_oAscDefaultShortcuts[Asc.c_oAscDocumentShortcutType.LittleMoveObjectUp] = [new AscShortcut(Asc.c_oAscDocumentShortcutType.LittleMoveObjectUp, keyCodes.ArrowUp, true, false, false, false)];
@@ -525,6 +551,26 @@
 				return "PromoteHeading";
 			case Asc.c_oAscDocumentShortcutType.DemoteHeading:
 				return "DemoteHeading";
+			case Asc.c_oAscDocumentShortcutType.LineSpacingSingle:
+				return "LineSpacingSingle";
+			case Asc.c_oAscDocumentShortcutType.LineSpacingDouble:
+				return "LineSpacingDouble";
+			case Asc.c_oAscDocumentShortcutType.LineSpacingOneAndHalf:
+				return "LineSpacingOneAndHalf";
+			case Asc.c_oAscDocumentShortcutType.IncreaseHangingIndent:
+				return "IncreaseHangingIndent";
+			case Asc.c_oAscDocumentShortcutType.DecreaseHangingIndent:
+				return "DecreaseHangingIndent";
+			case Asc.c_oAscDocumentShortcutType.ResetPara:
+				return "ResetPara";
+			case Asc.c_oAscDocumentShortcutType.ChangeCase:
+				return "ChangeCase";
+			case Asc.c_oAscDocumentShortcutType.AllCaps:
+				return "AllCaps";
+			case Asc.c_oAscDocumentShortcutType.IncreaseFontSizeByPoint:
+				return "IncreaseFontSizeByPoint";
+			case Asc.c_oAscDocumentShortcutType.DecreaseFontSizeByPoint:
+				return "DecreaseFontSizeByPoint";
 			case Asc.c_oAscDocumentShortcutType.ApplyListBullet:
 				return "ApplyListBullet";
 			case Asc.c_oAscDocumentShortcutType.ResetChar:
@@ -832,6 +878,26 @@
 				return Asc.c_oAscDocumentShortcutType.PromoteHeading;
 			case "DemoteHeading":
 				return Asc.c_oAscDocumentShortcutType.DemoteHeading;
+			case "LineSpacingSingle":
+				return Asc.c_oAscDocumentShortcutType.LineSpacingSingle;
+			case "LineSpacingDouble":
+				return Asc.c_oAscDocumentShortcutType.LineSpacingDouble;
+			case "LineSpacingOneAndHalf":
+				return Asc.c_oAscDocumentShortcutType.LineSpacingOneAndHalf;
+			case "IncreaseHangingIndent":
+				return Asc.c_oAscDocumentShortcutType.IncreaseHangingIndent;
+			case "DecreaseHangingIndent":
+				return Asc.c_oAscDocumentShortcutType.DecreaseHangingIndent;
+			case "ResetPara":
+				return Asc.c_oAscDocumentShortcutType.ResetPara;
+			case "ChangeCase":
+				return Asc.c_oAscDocumentShortcutType.ChangeCase;
+			case "AllCaps":
+				return Asc.c_oAscDocumentShortcutType.AllCaps;
+			case "IncreaseFontSizeByPoint":
+				return Asc.c_oAscDocumentShortcutType.IncreaseFontSizeByPoint;
+			case "DecreaseFontSizeByPoint":
+				return Asc.c_oAscDocumentShortcutType.DecreaseFontSizeByPoint;
 			case "ApplyListBullet":
 				return Asc.c_oAscDocumentShortcutType.ApplyListBullet;
 			case "ResetChar":

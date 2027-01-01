@@ -370,7 +370,17 @@ var c_oAscDocumentShortcutType = {
 	SmallCaps                     : 148,
 	ApplyNormalStyle              : 149,
 	PromoteHeading                : 150,
-	DemoteHeading                 : 151
+	DemoteHeading                 : 151,
+	LineSpacingSingle             : 152,
+	LineSpacingDouble             : 153,
+	LineSpacingOneAndHalf         : 154,
+	IncreaseHangingIndent         : 155,
+	DecreaseHangingIndent         : 156,
+	ResetPara                     : 157,
+	ChangeCase                    : 158,
+	AllCaps                       : 159,
+	IncreaseFontSizeByPoint       : 160,
+	DecreaseFontSizeByPoint       : 161
 };
 
 var c_oAscDocumentRefenceToType = {
@@ -620,6 +630,16 @@ prot['ApplyHeading3']                 = prot.ApplyHeading3;
 prot['ApplyNormalStyle']              = prot.ApplyNormalStyle;
 prot['PromoteHeading']                = prot.PromoteHeading;
 prot['DemoteHeading']                 = prot.DemoteHeading;
+prot['LineSpacingSingle']             = prot.LineSpacingSingle;
+prot['LineSpacingDouble']             = prot.LineSpacingDouble;
+prot['LineSpacingOneAndHalf']         = prot.LineSpacingOneAndHalf;
+prot['IncreaseHangingIndent']         = prot.IncreaseHangingIndent;
+prot['DecreaseHangingIndent']         = prot.DecreaseHangingIndent;
+prot['ResetPara']                     = prot.ResetPara;
+prot['ChangeCase']                    = prot.ChangeCase;
+prot['AllCaps']                       = prot.AllCaps;
+prot['IncreaseFontSizeByPoint']       = prot.IncreaseFontSizeByPoint;
+prot['DecreaseFontSizeByPoint']       = prot.DecreaseFontSizeByPoint;
 prot['ApplyListBullet']               = prot.ApplyListBullet;
 prot['ResetChar']                     = prot.ResetChar;
 prot['IncreaseFontSize']              = prot.IncreaseFontSize;
