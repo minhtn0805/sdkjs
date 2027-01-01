@@ -9987,6 +9987,34 @@ background-repeat: no-repeat;\
 	{
 		this.WordControl.m_oLogicDocument.Add_NewStyle(oStyle);
 	};
+	/**
+	 * Returns a working copy of the style for the "Modify Style" dialog. Changes are applied by asc_ApplyStyleEditor.
+	 * @param {string} sName
+	 * @returns {?AscWord.StyleEditor}
+	 */
+	asc_docs_api.prototype.asc_GetStyleEditor         = function(sName)
+	{
+		let logicDocument = this.private_GetLogicDocument();
+		return logicDocument ? logicDocument.GetStyleEditor(sName) : null;
+	};
+	/**
+	 * @param {AscWord.StyleEditor} styleEditor
+	 * @returns {boolean} false if the style is locked or removed
+	 */
+	asc_docs_api.prototype.asc_ApplyStyleEditor       = function(styleEditor)
+	{
+		let logicDocument = this.private_GetLogicDocument();
+		return !!logicDocument && !!styleEditor && logicDocument.ApplyStyleEditor(styleEditor);
+	};
+	/**
+	 * Load a font which isn't used in the document yet
+	 * @param {string} fontName
+	 * @param {function} callback
+	 */
+	asc_docs_api.prototype.asc_LoadStyleFont          = function(fontName, callback)
+	{
+		AscCommon.g_font_loader.LoadFonts([fontName], callback);
+	};
 	asc_docs_api.prototype.asc_RemoveStyle            = function(sName)
 	{
 		this.WordControl.m_oLogicDocument.Remove_Style(sName);
@@ -15570,6 +15598,9 @@ background-repeat: no-repeat;\
 	asc_docs_api.prototype['asc_GetMailMergeFiledValue']                = asc_docs_api.prototype.asc_GetMailMergeFiledValue;
 	asc_docs_api.prototype['asc_GetStyleFromFormatting']                = asc_docs_api.prototype.asc_GetStyleFromFormatting;
 	asc_docs_api.prototype['asc_AddNewStyle']                           = asc_docs_api.prototype.asc_AddNewStyle;
+	asc_docs_api.prototype['asc_GetStyleEditor']                        = asc_docs_api.prototype.asc_GetStyleEditor;
+	asc_docs_api.prototype['asc_ApplyStyleEditor']                      = asc_docs_api.prototype.asc_ApplyStyleEditor;
+	asc_docs_api.prototype['asc_LoadStyleFont']                         = asc_docs_api.prototype.asc_LoadStyleFont;
 	asc_docs_api.prototype['asc_RemoveStyle']                           = asc_docs_api.prototype.asc_RemoveStyle;
 	asc_docs_api.prototype['asc_RemoveAllCustomStyles']                 = asc_docs_api.prototype.asc_RemoveAllCustomStyles;
 	asc_docs_api.prototype['asc_IsStyleDefault']                        = asc_docs_api.prototype.asc_IsStyleDefault;

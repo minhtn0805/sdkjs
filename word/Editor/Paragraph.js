@@ -12315,7 +12315,8 @@ Paragraph.prototype.GetOutlineLvl = function()
 		}
 	}
 
-	return ParaPr.OutlineLvl;
+	// 9 - это обычный текст, так отменяется уровень, заданный в родительском стиле
+	return 9 === ParaPr.OutlineLvl ? undefined : ParaPr.OutlineLvl;
 };
 Paragraph.prototype.SetSuppressLineNumbers = function(isSuppress)
 {
