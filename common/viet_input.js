@@ -113,6 +113,7 @@
       this.literal = false;
       this.keepAsIs = false; // đã hủy dấu hoặc đã xóa lùi: không trả lại phím gốc nữa
       this.saved = null;
+      this.triple = false; // vừa gõ "ddd" trong chữ viết tắt (HDD, hoặc đang gõ tiếp GDĐT)
     }
 
     get word() { return this._render(); }
@@ -191,6 +192,7 @@
     backspace() {
       if (!this.active || !this.letters.length) { this.reset(); return PASS(); }
       const before = this._render();
+      this.triple = false;
       if (this.saved && this.letters.length === this.saved.length) {
         // Chữ vừa xóa chính là chữ làm từ bị trả về phím gốc: lấy lại từ có dấu.
         Object.assign(this, this.saved.state);
@@ -254,11 +256,14 @@
       };
     }
 
+    /** Chữ viết tắt có Đ không đứng đầu (NĐ, QĐ, HĐND): không phải âm tiết nên không xét chính tả. */
+    _abbr() { return this.letters.some((l, i) => i > 0 && l.c === 'đ'); }
+
     _marked() { return this.tone > 0 || this.letters.some(l => BASE[l.c]); }
 
     _boundary() {
       const before = this._render();
-      if (this.options.spellCheck && !this.literal && !this.keepAsIs && this._marked()) {
+      if (this.options.spellCheck && !this.literal && !this.keepAsIs && this._marked() && !this._abbr()) {
         const p = parse(this._str());
         if (p.rime && !p.full) this._revert();
       }
@@ -283,6 +288,12 @@
 
     _append(ch, snap) {
       const c = ch.toLowerCase();
+      // "ddd" rồi gõ tiếp phụ âm: chữ d giữ nguyên đứng trước đ (GDDDT ra GDĐT); gõ xong ở đó thì là HDD.
+      if (this.triple && c !== 'd' && !isVowel(c)) {
+        this.letters[this.letters.length - 1].c = 'đ';
+        this.off.d = false;
+      }
+      this.triple = false;
       this.letters.push({ c, up: ch !== c });
       if (this.literal) return;
       let p = parse(this._str());
@@ -291,7 +302,7 @@
         this.letters[p.start].c = 'ư'; this.letters[p.start + 1].c = 'ơ';
         p = parse(this._str());
       }
-      if (this.options.spellCheck && !this.keepAsIs && p.rime && this._marked() &&
+      if (this.options.spellCheck && !this.keepAsIs && p.rime && this._marked() && !this._abbr() &&
           (!p.ok || badTone(p.rime, this.tone))) {
         this._revert();
         this.saved = { length: this.letters.length, state: snap };
@@ -355,6 +366,36 @@
       return this._try(o);
     }
 
+    /**
+     * Chữ viết tắt: "dd" liền nhau sau một phụ âm (NDD, HDDND, HDDLDD). Từ tiếng Anh chỉ có "dd" sau nguyên âm
+     * (add, middle) nên không bị đụng tới. Gõ thêm một phím nữa để hủy.
+     */
+    _ddInside(group, up) {
+      const n = this.letters.length - 1;
+      if (n < 1) return false;
+      const last = this.letters[n];
+      if (last.c === 'đ') {
+        last.c = 'd';
+        // Đã có đ phía trước (ĐTDĐ) thì "ddd" là d rồi đ, không phải hủy.
+        if (group === 'd' && this.letters[n - 1].c !== 'd' && this.letters.some(l => l.c === 'đ')) {
+          this.letters.push({ c: 'đ', up: up });
+          return true;
+        }
+        return this._undone(group);
+      }
+      if (last.c !== 'd' || isVowel(this.letters[n - 1].c) || this.tone ||
+          this.letters.some(l => l.c !== 'đ' && BASE[l.c])) return false;
+      last.c = 'đ';
+      return true;
+    }
+
+    /** Hủy đ ở đầu từ. Trong chữ viết tắt (ĐTDĐ), chữ d gõ sau đó là chữ mới. */
+    _undoHead(group, key) {
+      if (this.letters[0].c !== 'đ') return false;
+      if (group === 'd' && this.letters.length > 1 && !this.letters.some(l => isVowel(l.c))) return false;
+      return this._undo(group, 'đ', key);
+    }
+
     _dd() {
       const l = this.letters[0];
       if (!l || l.c !== 'd') return false;
@@ -388,7 +429,8 @@
       } else if (this.off[key]) {
         return false;
       } else if (key === 'd') {
-        used = this._dd() || (this.letters.length > 0 && this.letters[0].c === 'đ' && this._undo('d', 'đ', key));
+        used = this._ddInside('d', ch !== key) || this._dd() || (this.letters.length > 0 && this._undoHead('d', key));
+        this.triple = this.undone && this.letters.length > 1;
       } else if (HAT[key]) {
         used = this._hat(key) || this._undo(key, HAT[key], key);
       } else if (key === 'w') {
@@ -414,7 +456,7 @@
       if (d === 6) return this._hat() || this._undo('6', 'âêô', key);
       if (d === 7) return this._horn(false, false) || this._undo('7', 'ơư', key);
       if (d === 8) return this._horn(false, true) || this._undo('8', 'ă', key);
-      return this._dd() || (this.letters[0].c === 'đ' && this._undo('9', 'đ', key));
+      return this._ddInside('9') || this._dd() || this._undoHead('9', key);
     }
   }
 
