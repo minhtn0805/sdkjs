@@ -92,7 +92,7 @@
 	};
 	CDisplayStyleCalculator.prototype.HandleRegularSelection = function(docContent)
 	{
-		let paragraphs = docContent.GetSelectedParagraphs();
+		let paragraphs = docContent.GetParagraphsToFormat();
 		if (!paragraphs.length)
 			return;
 		

@@ -136,7 +136,7 @@
 		if (this.NumPr)
 			paragraphs = this.Document.GetAllParagraphsByNumbering(this.NumPr);
 		else
-			paragraphs = this.Document.GetSelectedParagraphs();
+			paragraphs = this.Document.GetParagraphsToFormat();
 
 		return paragraphs;
 	};

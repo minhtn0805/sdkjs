@@ -3642,7 +3642,7 @@ background-repeat: no-repeat;\
 		if (!logicDocument)
 			return;
 		
-		let paragraphs = logicDocument.GetSelectedParagraphs();
+		let paragraphs = logicDocument.GetParagraphsToFormat();
 		if (!paragraphs.length)
 			return;
 		
@@ -3802,7 +3802,7 @@ background-repeat: no-repeat;\
 		if (!logicDocument)
 			return false;
 		
-		let paragraphs = logicDocument.GetSelectedParagraphs();
+		let paragraphs = logicDocument.GetParagraphsToFormat();
 		if (!paragraphs.length)
 			return false;
 		
@@ -3816,7 +3816,7 @@ background-repeat: no-repeat;\
 		if (!logicDocument)
 			return false;
 		
-		let paragraphs = logicDocument.GetSelectedParagraphs();
+		let paragraphs = logicDocument.GetParagraphsToFormat();
 		if (!paragraphs.length)
 			return false;
 		
@@ -4468,7 +4468,7 @@ background-repeat: no-repeat;\
 		var arrParagraphs;
 		if (isApply)
 		{
-			arrParagraphs = oLogicDocument.GetSelectedParagraphs();
+			arrParagraphs = oLogicDocument.GetParagraphsToFormat();
 
 			if (oLogicDocument.Document_Is_SelectionLocked(AscCommon.changestype_None, {
 					Type      : AscCommon.changestype_2_ElementsArray_and_Type,
@@ -4549,7 +4549,7 @@ background-repeat: no-repeat;\
 		if (!oLogicDocument)
 			return;
 
-		var arrSelectedParagraphs = oLogicDocument.GetSelectedParagraphs();
+		var arrSelectedParagraphs = oLogicDocument.GetParagraphsToFormat();
 		if (arrSelectedParagraphs.length <= 0)
 			return;
 
@@ -12258,7 +12258,7 @@ background-repeat: no-repeat;\
 		if (!oLogicDocument)
 			return;
 
-		let arrParagraphs = oLogicDocument.GetSelectedParagraphs();
+		let arrParagraphs = oLogicDocument.GetParagraphsToFormat();
 		if (arrParagraphs.length < 0)
 			return;
 
@@ -12304,7 +12304,7 @@ background-repeat: no-repeat;\
 		if (!oLogicDocument)
 			return -1;
 
-		let arrParagraphs = oLogicDocument.GetSelectedParagraphs();
+		let arrParagraphs = oLogicDocument.GetParagraphsToFormat();
 		let nResult = -1;
 
 		for (let nIndex = 0, nCount = arrParagraphs.length; nIndex < nCount; ++nIndex)

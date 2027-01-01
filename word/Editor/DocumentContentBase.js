@@ -2777,6 +2777,34 @@ CDocumentContentBase.prototype.GetSelectedParagraphs = function()
 	
 	return logicDocument.GetSelectedParagraphs();
 };
+/**
+ * Selected paragraphs the paragraph formatting is applied to. If the selection ends at the very start of the last
+ * paragraph (nothing is selected in it), then that paragraph is skipped
+ * @returns {AscWord.Paragraph[]}
+ */
+CDocumentContentBase.prototype.GetParagraphsToFormat = function()
+{
+	let paragraphs = this.GetSelectedParagraphs();
+	let last       = paragraphs.length - 1;
+	if (last > 0 && paragraphs[last].IsSelectionUse() && paragraphs[last].IsSelectionEmpty())
+		paragraphs.length = last;
+	
+	return paragraphs;
+};
+/**
+ * The same check for the range of the selected elements of this content
+ * @param startPos {number}
+ * @param endPos {number}
+ * @returns {number} position of the last element to format
+ */
+CDocumentContentBase.prototype.GetLastPosToFormat = function(startPos, endPos)
+{
+	let item = this.Content[endPos];
+	if (startPos < endPos && item.IsParagraph() && item.IsSelectionUse() && item.IsSelectionEmpty())
+		return endPos - 1;
+	
+	return endPos;
+};
 CDocumentContentBase.prototype.setSelectionStateSilent = function(state)
 {
 	let logicDocument = this.GetLogicDocument();
