@@ -151,6 +151,29 @@
 
 		this.isMoveAccurateSync = false;
 		this.resizeOnMove = false;
+
+		// built-in Vietnamese input method (Telex, VNI). Off until the interface turns it on
+		this.vietInput = null;
+		if (AscCommon.VietInput)
+		{
+			let api = this.Api;
+			let vietInput = new AscCommon.VietInput({
+				enabled : false,
+				onSuspend : function() { api.sendEvent("asc_onVietInputSuspend"); }
+			});
+			this.vietInput = vietInput;
+
+			// options: { "enabled" : bool, "method" : "telex" | "vni", "toneStyle" : "old" | "modern" }
+			api["asc_setVietInput"] = function(options)
+			{
+				if (options["toneStyle"])
+					vietInput.options.toneStyle = options["toneStyle"];
+				if (options["method"])
+					vietInput.setMethod(options["method"]);
+				if (undefined !== options["enabled"])
+					vietInput.setEnabled(options["enabled"]);
+			};
+		}
 	}
 
 	var CTextInputPrototype = CTextInput2.prototype;
@@ -324,6 +347,12 @@
 			}
 		}
 
+		if (this.checkVietInput(e))
+		{
+			AscCommon.stopEvent(e);
+			return false;
+		}
+
 		let ret = undefined;
 		if (!isSpaceAsText)
 			ret = this.Api.onKeyDown(e);
@@ -359,6 +388,83 @@
 		}
 
 		return ret;
+	};
+	/**
+	 * Pass the key to the built-in Vietnamese input method and correct the text before the cursor if needed
+	 * @returns {boolean} true - the key is fully processed
+	 */
+	CTextInputPrototype.checkVietInput = function(e)
+	{
+		let ime = this.vietInput;
+		if (!ime || !ime.active)
+			return false;
+
+		if (this.IsComposition || this.Api.isViewMode)
+		{
+			ime.reset();
+			return false;
+		}
+
+		let word = ime.word;
+		let edit = ime.key(e);
+		if (0 === edit.backspaces && "" === edit.insert)
+			return false;
+
+		// the cursor could be moved without the keyboard: the text before it must be the word we remember
+		let current = this.Api.asc_GetCurrentWord ? this.Api.asc_GetCurrentWord(-1) : word;
+		if (!current || !current.endsWith(word))
+		{
+			ime.reset();
+			return false;
+		}
+
+		let removeCodes = word.slice(word.length - edit.backspaces).codePointsArray();
+		let insertCodes = edit.insert.codePointsArray();
+		let t = this;
+		let apply = function()
+		{
+			if (0 === removeCodes.length)
+				t.Api.asc_enterText(insertCodes);
+			else if (true !== t.Api.asc_correctEnterText(removeCodes, insertCodes))
+			{
+				// correction works only right after typing (not after backspace, for example)
+				t.removeText(removeCodes.length);
+				if (insertCodes.length > 0)
+					t.Api.asc_enterText(insertCodes);
+			}
+			t.clear();
+		};
+
+		if (AscFonts.FontPickerByCharacter.checkTextLight(insertCodes, true))
+		{
+			AscFonts.FontPickerByCharacter.loadFonts(this, function()
+			{
+				apply();
+				t.setReadOnly(false);
+			});
+			this.setReadOnly(true);
+		}
+		else
+		{
+			apply();
+		}
+		return edit.handled;
+	};
+	CTextInputPrototype.resetVietInput = function()
+	{
+		if (this.vietInput)
+			this.vietInput.reset();
+	};
+	// Vietnamese letters that did not come from us were typed by an external input method (UniKey, Windows)
+	CTextInputPrototype.checkExternalVietInput = function(type, newValue)
+	{
+		if (!this.vietInput || !this.vietInput.active || ("input" !== type && "compositionend" !== type))
+			return;
+
+		let old = this.IsComposition ? this.TextBeforeComposition : this.Text;
+		let text = newValue.startsWith(old) ? newValue.slice(old.length) : newValue;
+		if (AscCommon.VietInput.hasWideLetter(text))
+			this.vietInput.noticeExternal(text);
 	};
 	CTextInputPrototype.onKeyPress = function(e)
 	{
@@ -420,6 +526,8 @@
 
 		if (-1 !== newValue.indexOf("&nbsp;"))
 			newValue = newValue.split("&nbsp;").join(" ");
+
+		this.checkExternalVietInput(type, newValue);
 
 		if (("compositionstart" === type) && this.IsComposition)
 		{
@@ -1065,6 +1173,9 @@
 			document.addEventListener("mousedown", blockMouseEmulation, true);
 			document.addEventListener("mouseup", blockMouseEmulation, true);
 		}
+
+		this.HtmlArea.addEventListener("blur", function() { oThis.resetVietInput(); }, false);
+		document.addEventListener("mousedown", function() { oThis.resetVietInput(); }, true);
 
 		this.Api.Input_UpdatePos();
 

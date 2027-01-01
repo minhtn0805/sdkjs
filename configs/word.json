@@ -471,6 +471,7 @@
 			
 			"common/versionHistory.js",
 			"common/clipboard_base.js",
+			"common/viet_input.js",
 			"common/text_input2.js",
 			"common/workerspeech.js",
 			"common/Drawings/Format/OleObject.js",
