@@ -469,7 +469,24 @@
 		if (!this.vietInput)
 			return;
 
-		const FIELDS = "#search-bar-text, #search-adv-text input, #search-adv-replace-text input, #comment-msg-new, textarea.msg-reply";
+		// Only fields with ordinary text are listed. Links, passwords, numbers, colors, fonts, field codes, tags and keys are not
+		const LIST_FORMAT = "#id-dlg-numbering-format-str input";
+		const FIELDS = [
+			"#search-bar-text", "#search-adv-text input", "#search-adv-replace-text input", "#search-input",
+			"#comment-msg-new", "textarea.msg-reply",
+			"#id-dlg-hyperlink-display input", "#id-dlg-hyperlink-tip input", "#bookmarks-txt-name input",
+			"#id-dlg-style-title input", "#modify-style-name input",
+			"#caption-txt-caption input", ".caption-label-dlg #id-dlg-label-custom-input input", LIST_FORMAT,
+			"#watermark-combo-text input",
+			"#id-info-title input", "#id-info-tags input", "#id-info-subject input", "#id-info-comment input", "#id-info-add-author input",
+			"#id-dlg-title input", "#id-dlg-value-input input",
+			"#table-advanced-alt-title input", "#table-advanced-alt-description",
+			"#image-advanced-alt-title input", "#image-advanced-alt-description",
+			"#control-settings-txt-name input", "#control-settings-txt-pholder input", "#control-settings-txt-label input",
+			"#control-settings-txt-help", "#id-dlg-label-name input", "#id-dlg-label-value input",
+			"#id-dlg-sign-purpose input", "#id-dlg-sign-name input", "#id-dlg-sign-settings-name input",
+			"#id-dlg-sign-settings-title input", "#id-dlg-sign-settings-instructions textarea"
+		].join(",");
 		let ime = this.vietInput;
 		let isField = function(e) { return !!(ime.active && e.target && e.target.matches && e.target.matches(FIELDS)); };
 		let isOwnInput = false;
@@ -491,6 +508,8 @@
 				// execCommand keeps the undo history of the field and sends the "input" event
 				isOwnInput = true;
 				field.setSelectionRange(end - edit.backspaces, end);
+				if (field.matches(LIST_FORMAT))
+					field.dispatchEvent(new KeyboardEvent("keyup")); // this dialog remembers the selection on keyup
 				document.execCommand(edit.insert ? "insertText" : "delete", false, edit.insert);
 				isOwnInput = false;
 			}
