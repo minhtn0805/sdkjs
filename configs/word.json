@@ -485,6 +485,7 @@
 
 			"word/Editor/MailMerge/fields.js",
 			"word/Editor/MailMerge/list-reader.js",
+			"word/Editor/MailMerge/recipients.js",
 			"word/Editor/MailMerge/document.js",
 
 			"word/Editor/document-visitor.js",

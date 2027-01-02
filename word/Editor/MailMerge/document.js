@@ -82,11 +82,12 @@
 		else
 			this.code.push(text);
 	};
-	MergeComplexField.prototype.addItem = function(item, run)
+	MergeComplexField.prototype.addItem = function(item, run, isInSimpleField)
 	{
-		this.allItems.push({item : item, run : run});
+		let element = {item : item, run : run, isInSimpleField : isInSimpleField};
+		this.allItems.push(element);
 		if (!this.isCode)
-			this.resultItems.push({item : item, run : run});
+			this.resultItems.push(element);
 	};
 	MergeComplexField.prototype.addParagraph = function(paragraph)
 	{
@@ -100,14 +101,41 @@
 	{
 		for (let index = 0; index < this.resultItems.length; ++index)
 		{
-			if (this.resultItems[index].item.IsText())
+			if (this.resultItems[index].item.IsText() && !this.resultItems[index].isInSimpleField)
 				return this.resultItems[index].run;
 		}
 		return null;
 	};
 
 	/**
-	 * @returns {MergeComplexField[]} the fields of the top level
+	 * A merge field of the editor
+	 */
+	function MergeSimpleField(field)
+	{
+		this.simpleField = field;
+		this.code        = ["MERGEFIELD " + field.Arguments.map(AscWord.MailMergeFields.quote).join(" ") + " " + (field.Switches || []).join(" ")];
+		this.children    = [];
+	}
+	function getSimpleFieldsOfRuns(paragraph)
+	{
+		let result = new Map();
+		(function check(container, field)
+		{
+			container.Content.forEach(function(element)
+			{
+				if (element instanceof ParaField && AscWord.fieldtype_MERGEFIELD === element.Get_FieldType())
+					check(element, field || element);
+				else if (element instanceof AscWord.Run)
+					field && result.set(element, field);
+				else if (Array.isArray(element.Content))
+					check(element, field);
+			});
+		})(paragraph, null);
+		return result;
+	}
+
+	/**
+	 * @returns {Array.<MergeComplexField | MergeSimpleField>} the fields of the top level in the order of the document
 	 */
 	function collectComplexFields(paragraphs)
 	{
@@ -125,8 +153,41 @@
 				field.addParagraph(paragraph);
 			});
 
+			let simpleFields = getSimpleFieldsOfRuns(paragraph);
+			let simpleField  = null;
+			let simplePart   = null;
 			paragraph.CheckRunContent(function(run)
 			{
+				if (simpleFields.has(run))
+				{
+					let parentField = stack[stack.length - 1];
+					if (!simpleField || simpleField.simpleField !== simpleFields.get(run))
+					{
+						simpleField = new MergeSimpleField(simpleFields.get(run));
+						simplePart  = {field : simpleField.code, text : ""};
+						if (!parentField)
+							result.push(simpleField);
+						else
+							parentField.children.push(simpleField);
+
+						if (parentField && parentField.isCode)
+							parentField.code.push(simplePart);
+					}
+					run.Content.forEach(function(item)
+					{
+						let text = isCodeChar(item) ? getItemText(item) : "";
+						simplePart.text += text;
+						if (parentField && !parentField.isCode)
+							parentField.text += text;
+
+						stack.forEach(function(field)
+						{
+							field.addItem(item, run, true);
+						});
+					});
+					return false;
+				}
+
 				for (let pos = 0; pos < run.Content.length; ++pos)
 				{
 					let item = run.Content[pos];
@@ -191,17 +252,71 @@
 	}
 
 	/**
+	 * Gives records to the fields of a letter. The fields NEXT and NEXTIF move it to the next record
+	 * @param {AscWord.CDocument} logicDocument
+	 * @param {number} index of the first record
+	 * @param {number} endIndex of the last possible record, the values after it are empty
+	 * @param {number} number of the first record in the result of the merge
+	 */
+	function RecordCursor(logicDocument, index, endIndex, number)
+	{
+		this.logicDocument = logicDocument;
+		this.index         = index;
+		this.endIndex      = endIndex;
+		this.number        = number;
+		this.isPreview     = false;
+		this.isSkipped     = false;
+		this.record        = null;
+	}
+	RecordCursor.prototype.getRecord = function()
+	{
+		if (!this.record)
+			this.record = this.logicDocument.GetMailMergeRecord(this.index <= this.endIndex ? this.index : -1, this.number);
+		return this.record;
+	};
+	RecordCursor.prototype.applyAction = function(action)
+	{
+		if ("next" === action)
+		{
+			++this.index;
+			++this.number;
+			this.record = null;
+		}
+		else if ("skip" === action && !this.isPreview)
+		{
+			this.isSkipped = true;
+		}
+	};
+
+	/**
 	 * Calls the function for the fields whose value is known. Merge fields can be nested in the other fields, such as HYPERLINK
 	 */
-	function forEachMergeField(fields, record, callback)
+	function forEachMergeField(fields, cursor, callback)
 	{
 		fields.forEach(function(field)
 		{
-			let value = AscWord.MailMergeFields.evaluate(field.code, record);
+			if (cursor.isSkipped)
+				return;
+
+			let record = cursor.getRecord();
+			let value  = AscWord.MailMergeFields.evaluate(field.code, record);
 			if (undefined === value)
-				forEachMergeField(field.children, record, callback);
-			else if (null !== value)
+				return forEachMergeField(field.children, cursor, callback);
+
+			if (null !== value)
 				callback(field, value);
+
+			cursor.applyAction(AscWord.MailMergeFields.getRecordAction(field.code, record));
+		});
+	}
+	/**
+	 * The simple fields inside the code of a complex one
+	 */
+	function forEachNestedSimpleField(field, callback)
+	{
+		field.children.forEach(function(child)
+		{
+			child.simpleField ? callback(child.simpleField) : forEachNestedSimpleField(child, callback);
 		});
 	}
 	function removeItems(items)
@@ -268,11 +383,6 @@
 		run.AddText(value, pos);
 	}
 
-	function getSimpleFieldValue(field, record)
-	{
-		let code = "MERGEFIELD " + field.Arguments.map(AscWord.MailMergeFields.quote).join(" ") + " " + (field.Switches || []).join(" ");
-		return AscWord.MailMergeFields.evaluate([code], record);
-	}
 	function forEachSimpleField(fieldsManager, callback)
 	{
 		for (let name in fieldsManager.m_oMailMergeFields)
@@ -305,10 +415,13 @@
 	{
 		return AscCommon.g_aCultureInfos[this.MailMergeLcid] || AscCommon.g_oDefaultCultureInfo;
 	};
+	/**
+	 * The values are empty if there is no record with this index
+	 */
 	CDocument.prototype.GetMailMergeRecord = function(index, number)
 	{
 		let names = this.MailMergeFields;
-		let row   = this.MailMergeMap[index];
+		let row   = this.MailMergeMap[index] || {};
 		let cells = this.MailMergeCells ? this.MailMergeCells[index] : null;
 		return {
 			index   : index + 1,
@@ -340,12 +453,19 @@
 
 		this.restoreMailMergeRuns();
 
-		let record = this.GetMailMergeRecord(Index);
-		forEachSimpleField(this.FieldsManager, function(field)
+		let logicDocument = this;
+		let usedFields    = new Set();
+		function mapSimpleField(field, value)
 		{
-			let value = getSimpleFieldValue(field, record);
-			field.Map_MailMerge(null === value ? "«" + field.Arguments[0] + "»" : value);
-		});
+			usedFields.add(field);
+			field.Map_MailMerge(value);
+		}
+		function createCursor()
+		{
+			let cursor = new RecordCursor(logicDocument, Index, logicDocument.MailMergeMap.length - 1, Index + 1);
+			cursor.isPreview = true;
+			return cursor;
+		}
 
 		let runs = this.MailMergeRuns = new Map();
 		function saveRun(element)
@@ -357,10 +477,27 @@
 		AscCommon.History.TurnOff();
 		try
 		{
-			forEachMergeField(collectComplexFields(this.GetAllParagraphs({All : true})), record, function(field, value)
+			// The fields in headers don't change a record of the text
+			[this.SectionsInfo.GetAllParagraphs({All : true}, []), this.GetMailMergeBodyParagraphs()].forEach(function(paragraphs)
 			{
-				field.allItems.forEach(saveRun);
-				replaceWithText(field, field.resultItems, value);
+				forEachMergeField(collectComplexFields(paragraphs), createCursor(), function(field, value)
+				{
+					if (field.simpleField)
+						return mapSimpleField(field.simpleField, value);
+
+					field.allItems.forEach(saveRun);
+					replaceWithText(field, field.resultItems, value);
+				});
+			});
+
+			// Unknown columns and the fields outside of the text
+			forEachSimpleField(this.FieldsManager, function(field)
+			{
+				if (usedFields.has(field))
+					return;
+
+				let value = AscWord.MailMergeFields.evaluate(new MergeSimpleField(field).code, createCursor().getRecord());
+				field.Map_MailMerge(null === value ? "«" + field.Arguments[0] + "»" : value);
 			});
 		}
 		finally
@@ -370,6 +507,32 @@
 
 		this.RecalculateFromStart(true);
 		this.Api.sync_PreviewMailMergeResult(Index);
+	};
+	CDocument.prototype.GetMailMergeBodyParagraphs = function()
+	{
+		return getElementsParagraphs(this.Content);
+	};
+	/**
+	 * Finds records of letters: some of them are skipped by SKIPIF, and some are in the same letter because of NEXT
+	 * @returns {Array.<{index : number, number : number}>}
+	 */
+	CDocument.prototype.GetMailMergeLetters = function(startIndex, endIndex)
+	{
+		let fields = collectComplexFields(this.GetMailMergeBodyParagraphs());
+		let result = [];
+		let number = 1;
+		for (let index = startIndex; index <= endIndex;)
+		{
+			let cursor = new RecordCursor(this, index, endIndex, number);
+			forEachMergeField(fields, cursor, function(){});
+			if (!cursor.isSkipped)
+			{
+				result.push({index : index, number : number});
+				number = cursor.number + 1;
+			}
+			index = cursor.index + 1;
+		}
+		return result;
 	};
 	CDocument.prototype.restoreMailMergeRuns = function()
 	{
@@ -532,7 +695,7 @@
 		this.UpdateSelection();
 		this.FinalizeAction();
 	};
-	function getMergedParagraphs(elements, sections)
+	function getHeaderParagraphs(sections)
 	{
 		let paragraphs = [];
 		sections.forEach(function(sectPr)
@@ -542,6 +705,11 @@
 				hdrFtr.GetAllParagraphs({All : true}, paragraphs);
 			});
 		});
+		return paragraphs;
+	}
+	function getElementsParagraphs(elements)
+	{
+		let paragraphs = [];
 		elements.forEach(function(element)
 		{
 			element.GetAllParagraphs({All : true}, paragraphs);
@@ -556,7 +724,8 @@
 		let lastIndex  = this.MailMergeMap.length - 1;
 		let startIndex = undefined !== _nStartIndex ? Math.max(0, _nStartIndex) : 0;
 		let endIndex   = undefined !== _nEndIndex ? Math.min(_nEndIndex, lastIndex) : lastIndex;
-		if (startIndex > endIndex)
+		let letters    = startIndex <= endIndex ? this.GetMailMergeLetters(startIndex, endIndex) : [];
+		if (!letters.length)
 			return null;
 
 		this.Api.macroRecorder.stop();
@@ -569,7 +738,7 @@
 		let mergedDocument = null;
 		try
 		{
-			mergedDocument = this.createMailMergedDocument(startIndex, endIndex);
+			mergedDocument = this.createMailMergedDocument(letters, endIndex);
 		}
 		finally
 		{
@@ -582,7 +751,7 @@
 		}
 		return mergedDocument;
 	};
-	CDocument.prototype.createMailMergedDocument = function(startIndex, endIndex)
+	CDocument.prototype.createMailMergedDocument = function(letters, endIndex)
 	{
 		let logicDocument = new CDocument(undefined, false);
 		AscCommon.History.Document = this;
@@ -606,8 +775,10 @@
 		this.ForceCopySectPr = true;
 
 		let content = [];
-		for (let index = startIndex; index <= endIndex; ++index)
+		letters.forEach(function(letter, letterIndex)
 		{
+			let isLast = letterIndex === letters.length - 1;
+
 			// The fields are registered in the main document while they are copied
 			this.FieldsManager = new this.FieldsManager.constructor();
 
@@ -627,10 +798,10 @@
 			}, this);
 
 			// The last section of a record is described in its last paragraph, and of the last record in the document
-			let lastSectPr = index === endIndex ? logicDocument.SectPr : new AscWord.SectPr(logicDocument);
+			let lastSectPr = isLast ? logicDocument.SectPr : new AscWord.SectPr(logicDocument);
 			lastSectPr.Copy(this.SectPr, true);
 			sections.push(lastSectPr);
-			if (index !== endIndex)
+			if (!isLast)
 			{
 				let lastElement = elements[elements.length - 1];
 				if (!lastElement || !lastElement.IsParagraph() || lastElement.Get_SectionPr())
@@ -648,16 +819,16 @@
 			if (-1 === firstSectPr.PageNumType.Start)
 				firstSectPr.SetPageNumStart(1);
 
-			if (index !== startIndex)
+			if (letterIndex > 0)
 				this.restartMailMergeNumbering(elements, sections, logicDocument);
 
-			let removed = this.fillMailMergeRecord(elements, sections, this.GetMailMergeRecord(index, index - startIndex + 1));
+			let removed = this.fillMailMergeRecord(elements, sections, letter, endIndex);
 			elements.forEach(function(element)
 			{
 				if (!removed.has(element))
 					content.push(element);
 			});
-		}
+		}, this);
 
 		logicDocument.Content = content;
 		content.forEach(function(element, index)
@@ -704,7 +875,7 @@
 		{
 			element.Parent = logicDocument;
 		});
-		getMergedParagraphs(elements, sections).forEach(function(paragraph)
+		getHeaderParagraphs(sections).concat(getElementsParagraphs(elements)).forEach(function(paragraph)
 		{
 			let numPr = paragraph.GetNumPr();
 			let num   = numPr ? numbering.GetNum(numPr.NumId) : null;
@@ -723,26 +894,52 @@
 	 * Replaces the fields of a copy with values
 	 * @returns {Set} paragraphs, which were inside a field and aren't needed anymore
 	 */
-	CDocument.prototype.fillMailMergeRecord = function(elements, sections, record)
+	CDocument.prototype.fillMailMergeRecord = function(elements, sections, letter, endIndex)
 	{
-		forEachSimpleField(this.FieldsManager, function(field)
+		let logicDocument = this;
+		let usedFields    = new Set();
+		let removed       = new Set();
+		function replaceSimpleField(field, value)
 		{
-			let value = getSimpleFieldValue(field, record);
-			if (null !== value)
-				field.Replace_MailMerge(value);
+			usedFields.add(field);
+			field.Replace_MailMerge(value);
+		}
+		function createCursor()
+		{
+			return new RecordCursor(logicDocument, letter.index, endIndex, letter.number);
+		}
+
+		// The fields in headers don't change a record of the text
+		[getHeaderParagraphs(sections), getElementsParagraphs(elements)].forEach(function(paragraphs)
+		{
+			forEachMergeField(collectComplexFields(paragraphs), createCursor(), function(field, value)
+			{
+				if (field.simpleField)
+					return replaceSimpleField(field.simpleField, value);
+
+				replaceWithText(field, field.allItems, value);
+				forEachNestedSimpleField(field, function(simpleField)
+				{
+					replaceSimpleField(simpleField, "");
+				});
+				for (let index = 1; index < field.paragraphs.length; ++index)
+				{
+					let paragraph = field.paragraphs[index];
+					if (paragraph.IsEmpty() && !paragraph.Get_SectionPr())
+						removed.add(paragraph);
+				}
+			});
 		});
 
-		let paragraphs = getMergedParagraphs(elements, sections);
-		let removed = new Set();
-		forEachMergeField(collectComplexFields(paragraphs), record, function(field, value)
+		// The fields outside of the text
+		forEachSimpleField(this.FieldsManager, function(field)
 		{
-			replaceWithText(field, field.allItems, value);
-			for (let index = 1; index < field.paragraphs.length; ++index)
-			{
-				let paragraph = field.paragraphs[index];
-				if (paragraph.IsEmpty() && !paragraph.Get_SectionPr())
-					removed.add(paragraph);
-			}
+			if (usedFields.has(field))
+				return;
+
+			let value = AscWord.MailMergeFields.evaluate(new MergeSimpleField(field).code, createCursor().getRecord());
+			if (null !== value)
+				field.Replace_MailMerge(value);
 		});
 		return removed;
 	};

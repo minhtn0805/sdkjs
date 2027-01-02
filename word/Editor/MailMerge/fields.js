@@ -186,8 +186,36 @@
 				return applySwitches({text : "" + record.index, type : "n", value : record.index}, tokenize(code, record, false, depth), record);
 			case "MERGESEQ":
 				return applySwitches({text : "" + record.number, type : "n", value : record.number}, tokenize(code, record, false, depth), record);
+			case "NEXT":
+				return "";
+			case "NEXTIF":
+			case "SKIPIF":
+				return null === evaluateCondition(tokenize(code, record, true, depth)) ? null : "";
 		}
 		return undefined;
+	}
+	/**
+	 * @returns {string} "next" if the following fields get values of the next record, "skip" if there is no letter for the record
+	 */
+	function getRecordAction(code, record)
+	{
+		switch (getFieldName(code))
+		{
+			case "NEXT":
+				return "next";
+			case "NEXTIF":
+				return evaluateCondition(tokenize(code, record, true, 0)) ? "next" : "";
+			case "SKIPIF":
+				return evaluateCondition(tokenize(code, record, true, 0)) ? "skip" : "";
+		}
+		return "";
+	}
+	/**
+	 * @returns {boolean} the fields of a mail merge, which aren't simple fields of the editor
+	 */
+	function isComplexFieldCode(text)
+	{
+		return -1 !== ["IF", "MERGEREC", "MERGESEQ", "NEXT", "NEXTIF", "SKIPIF"].indexOf(getFieldName([text]));
 	}
 	function evaluateMergeField(tokens, record)
 	{
@@ -207,27 +235,49 @@
 
 		return value ? applySwitches(value, tokens, record) : null;
 	}
+	function createReader(tokens)
+	{
+		let index = 1;
+		return {
+			readText     : function()
+			{
+				return index < tokens.length && "text" === tokens[index].type ? tokens[index++].text : "";
+			},
+			readOperator : function()
+			{
+				return index < tokens.length && "operator" === tokens[index].type ? tokens[index++].text : null;
+			}
+		};
+	}
+	/**
+	 * @returns {?boolean} null if the condition is wrong
+	 */
+	function readCondition(reader)
+	{
+		let left     = reader.readText();
+		let operator = reader.readOperator();
+		if (!operator)
+			return null;
+
+		return compare(left, operator, reader.readText());
+	}
+	function evaluateCondition(tokens)
+	{
+		return tokens ? readCondition(createReader(tokens)) : null;
+	}
 	function evaluateIf(tokens, record)
 	{
 		if (!tokens)
 			return null;
 
-		let index = 1;
-		function readText()
-		{
-			return index < tokens.length && "text" === tokens[index].type ? tokens[index++].text : "";
-		}
-
-		let left = readText();
-		if (index >= tokens.length || "operator" !== tokens[index].type)
+		let reader    = createReader(tokens);
+		let condition = readCondition(reader);
+		if (null === condition)
 			return null;
 
-		let operator  = tokens[index++].text;
-		let right     = readText();
-		let textTrue  = readText();
-		let textFalse = readText();
-
-		return applySwitches({text : compare(left, operator, right) ? textTrue : textFalse, type : "s"}, tokens, record);
+		let textTrue  = reader.readText();
+		let textFalse = reader.readText();
+		return applySwitches({text : condition ? textTrue : textFalse, type : "s"}, tokens, record);
 	}
 
 	function compare(left, operator, right)
@@ -331,6 +381,12 @@
 
 		let date = new Date(Date.UTC(year, month - 1, day, time ? +time[1] : 0, time ? +time[2] : 0, time && time[3] ? +time[3] : 0));
 		return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date : null;
+	}
+
+	function parseDateToSerial(text)
+	{
+		let date = parseDate(text);
+		return date ? date.getTime() / 86400000 + 25569 : null;
 	}
 
 	function applySwitches(value, tokens, record)
@@ -540,10 +596,14 @@
 	//--------------------------------------------------------export----------------------------------------------------
 	window['AscWord'] = window['AscWord'] || {};
 	window['AscWord'].MailMergeFields = {
-		evaluate      : evaluate,
-		getFieldName  : getFieldName,
-		findColumn    : findColumn,
-		quote         : quote
+		evaluate           : evaluate,
+		getFieldName       : getFieldName,
+		getRecordAction    : getRecordAction,
+		isComplexFieldCode : isComplexFieldCode,
+		findColumn         : findColumn,
+		parseNumber        : parseNumber,
+		parseDateToSerial  : parseDateToSerial,
+		quote              : quote
 	};
 
 })(window);
