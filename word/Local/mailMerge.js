@@ -89,7 +89,7 @@
 	{
 		try
 		{
-			let part = logicDocument.getCustomXmlManager().getXmlByNamespace(LINK_NAMESPACE)[0];
+			let part = getLinkPart(logicDocument);
 			let xml  = part ? new DOMParser().parseFromString(part.getText(), "application/xml") : null;
 			let link = xml ? JSON.parse(xml.documentElement.textContent) : null;
 			return link && "string" === typeof(link["path"]) && link["path"] ? link : null;
@@ -99,22 +99,109 @@
 			return null;
 		}
 	}
+	function getLinkPart(logicDocument)
+	{
+		return logicDocument.getCustomXmlManager().getXmlByNamespace(LINK_NAMESPACE)[0] || null;
+	}
+	function isSameLink(link1, link2)
+	{
+		return JSON.stringify(link1) === JSON.stringify(link2);
+	}
 	function writeLink(logicDocument, link)
 	{
-		if (JSON.stringify(readLink(logicDocument)) === JSON.stringify(link))
+		if (isSameLink(readLink(logicDocument), link))
 			return;
 
 		let text = JSON.stringify(link).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 		logicDocument.StartAction(AscDFH.historydescription_Document_AddMailMergeField);
+		let point   = AscCommon.History.Points[AscCommon.History.Index];
 		let manager = logicDocument.getCustomXmlManager();
 		manager.getXmlByNamespace(LINK_NAMESPACE).forEach(function(part)
 		{
 			manager.deleteExactXml(part.itemId, LINK_NAMESPACE);
 		});
 		manager.createCustomXml("<mailMerge xmlns=\"" + LINK_NAMESPACE + "\">" + text + "</mailMerge>", [LINK_NAMESPACE]);
+		if (point)
+			point.Additional.isMailMergeLink = true;
 		logicDocument.FinalizeAction();
 	}
+	function isLinkPoint(index)
+	{
+		let point = AscCommon.History.Points[index];
+		return !!(point && point.Additional && point.Additional.isMailMergeLink);
+	}
+
+	/**
+	 * The choice of recipients isn't undone: the user doesn't see it in the text, so a letter could be sent to an excluded
+	 * person. That's why the link is written to the document only when the user saves it, and undo skips this change
+	 */
+	const undo = AscWord.CDocument.prototype.Document_Undo;
+	AscWord.CDocument.prototype.Document_Undo = function()
+	{
+		let history = AscCommon.History;
+		if (isLinkPoint(history.Index))
+		{
+			let index = history.Index;
+			while (isLinkPoint(index))
+				--index;
+			if (index < 0)
+				return;
+
+			while (isLinkPoint(history.Index))
+			{
+				let prevIndex = history.Index;
+				undo.apply(this, arguments);
+				if (history.Index >= prevIndex)
+					return;
+			}
+		}
+		return undo.apply(this, arguments);
+	};
+	const redo = AscWord.CDocument.prototype.Document_Redo;
+	AscWord.CDocument.prototype.Document_Redo = function()
+	{
+		let history = AscCommon.History;
+		redo.apply(this, arguments);
+		while (isLinkPoint(history.Index + 1))
+		{
+			let prevIndex = history.Index;
+			redo.apply(this, arguments);
+			if (history.Index <= prevIndex)
+				return;
+		}
+	};
+	const haveChanges = AscCommon.CHistory.prototype.Have_Changes;
+	AscCommon.CHistory.prototype.Have_Changes = function(isNotUserSave)
+	{
+		if (haveChanges.apply(this, arguments))
+			return true;
+
+		// An autosave doesn't write the link
+		return !isNotUserSave && !!this.Document && !this.Document.IsViewModeInReview()
+			&& !!this.Api && !!this.Api.isMailMergeLinkChanged && this.Api.isMailMergeLinkChanged();
+	};
+	const save = Api.prototype.asc_Save;
+	Api.prototype.asc_Save = function(isNoUserSave)
+	{
+		if (true !== isNoUserSave && this.canSave && this._saveLocalCheck() && this.isMailMergeLinkChanged())
+		{
+			let list = this.mailMergeList;
+			writeLink(this.private_GetLogicDocument(), list.link);
+			list.linkPart = getLinkPart(this.private_GetLogicDocument());
+		}
+		return save.apply(this, arguments);
+	};
+	Api.prototype["asc_Save"] = Api.prototype.asc_Save;
+	/**
+	 * @returns {boolean} the document doesn't have the last settings of the merge
+	 */
+	Api.prototype.isMailMergeLinkChanged = function()
+	{
+		let logicDocument = this.private_GetLogicDocument();
+		let list          = this.mailMergeList;
+		return !!(logicDocument && list && list.link && getLinkPart(logicDocument) !== list.linkPart);
+	};
 	function getFileName(path)
 	{
 		return path.replace(/^.*[\\\/]/, "");
@@ -362,7 +449,10 @@
 		if (view.excluded.length)
 			link["excluded"] = view.excluded;
 
-		writeLink(this.private_GetLogicDocument(), link);
+		let logicDocument = this.private_GetLogicDocument();
+		list.link     = link;
+		list.linkPart = isSameLink(readLink(logicDocument), link) ? getLinkPart(logicDocument) : undefined;
+		this.CheckChangedDocument();
 	};
 	/**
 	 * @returns {?object} all the recipients, the excluded ones are given with indexes of rows
