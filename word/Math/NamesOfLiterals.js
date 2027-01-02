@@ -6898,7 +6898,7 @@
 			if (oMathContentCopy.Content[i])
 			{
 				if (this.oCMathContent.Content[i]
-					&& this.oCMathContent.Content[i].constructor.name !== oMathContentCopy.Content[i].constructor.name)
+					&& this.oCMathContent.Content[i].constructor !== oMathContentCopy.Content[i].constructor)
 					isSame = false;
 
 				if (oMathContentCopy.Content[i].Type !== para_Math_Run
