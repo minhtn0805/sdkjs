@@ -81,7 +81,7 @@
 	}
 
 	/**
-	 * A link to the list is stored in the document as a custom xml part: {path, sheet}. It's hidden in editors, and they keep it
+	 * A link to the list is stored in the document as a custom xml part: {path, sheet, conditions, isAny, sort, excluded}. It's hidden in editors, and they keep it
 	 */
 	const LINK_NAMESPACE = "urn:office-word:mail-merge";
 
@@ -125,6 +125,46 @@
 	function isNetworkPath(path)
 	{
 		return /^([\\\/]{2}|[a-z][a-z\d+.\-]+:)/i.test(path);
+	}
+
+	function readView(link)
+	{
+		function getArray(name)
+		{
+			return link && Array.isArray(link[name]) ? link[name] : [];
+		}
+		return {
+			conditions : getArray("conditions").map(function(condition)
+			{
+				return {name : "" + condition[0], operator : "" + condition[1], value : "" + condition[2]};
+			}),
+			isAny      : !!(link && link["isAny"]),
+			sort       : getArray("sort").map(function(item)
+			{
+				return {name : "" + item[0], isDescending : !!item[1]};
+			}),
+			excluded   : getArray("excluded")
+		};
+	}
+	function getCellText(cell)
+	{
+		return cell.text;
+	}
+	/**
+	 * The same names as in asc_StartMailMergeByList
+	 */
+	function getUniqueNames(names)
+	{
+		let used = {};
+		return names.map(function(name, index)
+		{
+			name = name || "F" + (index + 1);
+			let result = name;
+			for (let number = 1; used.hasOwnProperty(result); ++number)
+				result = name + number;
+			used[result] = true;
+			return result;
+		});
 	}
 
 	const startMailMerge = Api.prototype.asc_StartMailMerge;
@@ -216,7 +256,7 @@
 			function start(index)
 			{
 				if (sheets[index])
-					api.startMailMergeBySheet(sheets[index], path, isRestore);
+					api.startMailMergeBySheet(sheets[index], path, names[index] === (link && link["sheet"]) ? link : null, isRestore);
 			}
 
 			let names = sheets.map(function(sheet)
@@ -247,25 +287,157 @@
 			sheets ? onRead(sheets) : convert();
 		});
 	};
-	Api.prototype.startMailMergeBySheet = function(sheet, path, isRestore)
+	Api.prototype.startMailMergeBySheet = function(sheet, path, link, isRestore)
 	{
 		let logicDocument = this.private_GetLogicDocument();
 		if (!logicDocument)
 			return;
 
-		this.asc_StartMailMergeByList(sheet.rows.map(function(row)
-		{
-			return row.map(function(cell)
-			{
-				return cell.text;
-			});
-		}));
-		logicDocument.MailMergeLcid = this.mailMergeLcid;
-		logicDocument.SetMailMergeCells(sheet.rows.slice(1));
-
-		this.mailMergeList = {path : path, sheet : sheet.name};
+		let rows = sheet.rows.slice(1);
+		this.mailMergeList = {
+			path  : path,
+			sheet : sheet.name,
+			names : getUniqueNames(sheet.rows[0].map(getCellText)),
+			rows  : rows,
+			keys  : AscWord.MailMergeRecipients.getRowKeys(rows),
+			view  : readView(link)
+		};
+		this.applyMailMergeView();
 		if (!isRestore)
-			writeLink(logicDocument, {"path" : path, "sheet" : sheet.name});
+			this.saveMailMergeLink();
+
+		// A changed row isn't excluded anymore, so the user must check the list
+		let keys = new Set(this.mailMergeList.keys);
+		let lost = this.mailMergeList.view.excluded.filter(function(key)
+		{
+			return !keys.has(key);
+		});
+		if (lost.length)
+			this.sendEvent("asc_onMailMergeRecipientsChanged", lost.length);
+	};
+	/**
+	 * Recipients of the view become records of the merge, so the other code doesn't know about filters
+	 */
+	Api.prototype.applyMailMergeView = function()
+	{
+		let logicDocument = this.private_GetLogicDocument();
+		let list          = this.mailMergeList;
+
+		let excluded = new Set(list.view.excluded);
+		let rows     = AscWord.MailMergeRecipients.select(list.names, list.rows, list.view).filter(function(index)
+		{
+			return !excluded.has(list.keys[index]);
+		}).map(function(index)
+		{
+			return list.rows[index];
+		});
+
+		this.asc_StartMailMergeByList([list.names.slice()].concat(rows.map(function(row)
+		{
+			return row.map(getCellText);
+		})));
+		logicDocument.MailMergeLcid = this.mailMergeLcid;
+		logicDocument.SetMailMergeCells(rows);
+	};
+	Api.prototype.saveMailMergeLink = function()
+	{
+		let list = this.mailMergeList;
+		let view = list.view;
+		let link = {"path" : list.path, "sheet" : list.sheet};
+		if (view.conditions.length)
+		{
+			link["conditions"] = view.conditions.map(function(condition)
+			{
+				return [condition.name, condition.operator, condition.value];
+			});
+			link["isAny"] = view.isAny;
+		}
+		if (view.sort.length)
+		{
+			link["sort"] = view.sort.map(function(item)
+			{
+				return [item.name, item.isDescending];
+			});
+		}
+		if (view.excluded.length)
+			link["excluded"] = view.excluded;
+
+		writeLink(this.private_GetLogicDocument(), link);
+	};
+	/**
+	 * @returns {?object} all the recipients, the excluded ones are given with indexes of rows
+	 */
+	Api.prototype.asc_GetMailMergeRecipients = function()
+	{
+		let list = this.mailMergeList;
+		if (!list)
+			return null;
+
+		let excluded = new Set(list.view.excluded);
+		return {
+			"names"      : list.names.slice(),
+			"rows"       : list.rows.map(function(row)
+			{
+				return row.map(getCellText);
+			}),
+			"conditions" : list.view.conditions.map(function(condition)
+			{
+				return {"name" : condition.name, "operator" : condition.operator, "value" : condition.value};
+			}),
+			"isAny"      : list.view.isAny,
+			"sort"       : list.view.sort.map(function(item)
+			{
+				return {"name" : item.name, "isDescending" : item.isDescending};
+			}),
+			"excluded"   : list.keys.map(function(key, index)
+			{
+				return excluded.has(key) ? index : -1;
+			}).filter(function(index)
+			{
+				return -1 !== index;
+			})
+		};
+	};
+	/**
+	 * @param {object} settings conditions, isAny and sort, see asc_GetMailMergeRecipients
+	 * @returns {number[]} indexes of rows after filtering and sorting
+	 */
+	Api.prototype.asc_SelectMailMergeRecipients = function(settings)
+	{
+		let list = this.mailMergeList;
+		return list ? AscWord.MailMergeRecipients.select(list.names, list.rows, this.getMailMergeView(settings)) : [];
+	};
+	Api.prototype.asc_SetMailMergeRecipients = function(settings)
+	{
+		if (!this.mailMergeList)
+			return;
+
+		this.mailMergeList.view = this.getMailMergeView(settings);
+		this.applyMailMergeView();
+		this.saveMailMergeLink();
+	};
+	Api.prototype.getMailMergeView = function(settings)
+	{
+		let keys = this.mailMergeList.keys;
+		return {
+			conditions : settings["conditions"].map(function(condition)
+			{
+				return {name : condition["name"], operator : condition["operator"], value : condition["value"]};
+			}),
+			isAny      : !!settings["isAny"],
+			sort       : settings["sort"].map(function(item)
+			{
+				return {name : item["name"], isDescending : !!item["isDescending"]};
+			}),
+			excluded   : (settings["excluded"] || []).map(function(index)
+			{
+				return keys[index];
+			})
+		};
+	};
+	Api.prototype.asc_GetMailMergeTotalCount = function()
+	{
+		return this.mailMergeList ? this.mailMergeList.rows.length : 0;
 	};
 	/**
 	 * The language of numbers and dates of the list, the default one is English
@@ -512,6 +684,10 @@
 	Api.prototype["asc_StartMailMerge"]            = Api.prototype.asc_StartMailMerge;
 	Api.prototype["asc_GetMailMergeLink"]          = Api.prototype.asc_GetMailMergeLink;
 	Api.prototype["asc_RestoreMailMerge"]          = Api.prototype.asc_RestoreMailMerge;
+	Api.prototype["asc_GetMailMergeRecipients"]    = Api.prototype.asc_GetMailMergeRecipients;
+	Api.prototype["asc_SelectMailMergeRecipients"] = Api.prototype.asc_SelectMailMergeRecipients;
+	Api.prototype["asc_SetMailMergeRecipients"]    = Api.prototype.asc_SetMailMergeRecipients;
+	Api.prototype["asc_GetMailMergeTotalCount"]    = Api.prototype.asc_GetMailMergeTotalCount;
 	Api.prototype["asc_SetMailMergeLanguage"]      = Api.prototype.asc_SetMailMergeLanguage;
 	Api.prototype["asc_GetUnknownMailMergeFields"] = Api.prototype.asc_GetUnknownMailMergeFields;
 	Api.prototype["asc_AddMailMergeCondition"]     = Api.prototype.asc_AddMailMergeCondition;

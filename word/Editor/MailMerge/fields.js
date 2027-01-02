@@ -333,6 +333,12 @@
 		return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date : null;
 	}
 
+	function parseDateToSerial(text)
+	{
+		let date = parseDate(text);
+		return date ? date.getTime() / 86400000 + 25569 : null;
+	}
+
 	function applySwitches(value, tokens, record)
 	{
 		if (!tokens)
@@ -540,10 +546,12 @@
 	//--------------------------------------------------------export----------------------------------------------------
 	window['AscWord'] = window['AscWord'] || {};
 	window['AscWord'].MailMergeFields = {
-		evaluate      : evaluate,
-		getFieldName  : getFieldName,
-		findColumn    : findColumn,
-		quote         : quote
+		evaluate          : evaluate,
+		getFieldName      : getFieldName,
+		findColumn        : findColumn,
+		parseNumber       : parseNumber,
+		parseDateToSerial : parseDateToSerial,
+		quote             : quote
 	};
 
 })(window);
