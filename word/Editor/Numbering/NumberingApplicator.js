@@ -467,7 +467,7 @@
 	{
 		let commonNumId = this.NumPr ? this.NumPr.NumId : null;
 
-		let num, numId;
+		let num, numId, styleLinker;
 		if (commonNumId)
 		{
 			num = this.Numbering.GetNum(commonNumId);
@@ -480,6 +480,9 @@
 
 		if (!num)
 			return false;
+
+		if (this.NumInfo.Styles || (numId && this.NumInfo.Headings))
+			styleLinker = new AscWord.NumStyleLinker(this.Document, num);
 
 		for (let iLvl = 0; iLvl < 9; ++iLvl)
 		{
@@ -497,11 +500,34 @@
 		if (numId)
 		{
 			this.ApplyNumPr(numId, 0);
-			this.ApplyToHeadings(numId);
+
+			// Indents of the levels could be shifted to fit the current paragraph. It makes no sense for a list
+			// which is used by all paragraphs of the linked styles
+			for (let iLvl = 0; styleLinker && iLvl < 9; ++iLvl)
+			{
+				let numLvl = this.CreateSingleNumberingLvl(iLvl);
+				if (numLvl)
+					num.SetLvl(numLvl, iLvl);
+			}
 		}
 		else
 		{
 			this.LinkNumWithHeadings(num);
+		}
+
+		if (styleLinker)
+		{
+			let styleManager = this.Document.GetStyleManager();
+			for (let iLvl = 0; iLvl < 9; ++iLvl)
+				styleLinker.SetStyle(iLvl, undefined);
+			for (let iLvl = 0; iLvl < 9; ++iLvl)
+			{
+				let styleId = this.NumInfo.GetStyleId(iLvl, styleManager);
+				if (styleId)
+					styleLinker.SetStyle(iLvl, styleId);
+			}
+
+			styleLinker.Apply(!!numId);
 		}
 
 		return true;
@@ -689,32 +715,6 @@
 				paragraph.ApplyNumPr(numId, oldNumPr.Lvl, checkIndents);
 			else
 				paragraph.ApplyNumPr(numId, ilvl, checkIndents);
-		}
-	};
-	CNumberingApplicator.prototype.ApplyToHeadings = function(numId)
-	{
-		if (!numId || !this.NumInfo.Headings)
-			return;
-
-		let num          = this.Numbering.GetNum(numId);
-		let styleManager = this.Document.GetStyleManager();
-		if (num)
-		{
-			num.LinkWithHeadings(styleManager);
-
-			for (let index = 0, count = this.Paragraphs.length; index < count; ++index)
-			{
-				let paragraph = this.Paragraphs[index];
-				let numPr     = paragraph.GetNumPr();
-				let iLvl      = numPr ? numPr.Lvl : 0;
-				paragraph.SetNumPr(null);
-
-				let pStyle = paragraph.GetParagraphStyle();
-				if (!pStyle || -1 === styleManager.GetHeadingLevelById(pStyle))
-					paragraph.SetParagraphStyleById(styleManager.GetDefaultHeading(iLvl));
-			}
-
-			this.Document.UpdateStylePanel();
 		}
 	};
 	CNumberingApplicator.prototype.LinkNumWithHeadings = function(num)

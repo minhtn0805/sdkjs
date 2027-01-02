@@ -288,6 +288,7 @@
 			"word/Editor/Numbering/Num.js",
 			"word/Editor/Numbering/NumChanges.js",
 			"word/Editor/Numbering/NumInfo.js",
+			"word/Editor/Numbering/num-style-linker.js",
 			"word/Editor/Numbering/PresentationNumbering.js",
 			"word/Editor/Numbering/Numbering.js",
 			"word/Editor/HeaderFooter.js",

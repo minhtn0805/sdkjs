@@ -47,6 +47,7 @@
 		this.Type     = numInfo && numInfo["Type"] ? numInfo["Type"] : "";
 		this.Lvl      = numInfo && numInfo["Lvl"] && numInfo["Lvl"].length ? numInfo["Lvl"] : [];
 		this.Headings = numInfo && numInfo["Headings"] ? numInfo["Headings"] : false;
+		this.Styles   = numInfo && Array.isArray(numInfo["Styles"]) ? numInfo["Styles"] : null; // Names of the styles linked to levels
 	}
 	CNumInfo.Parse = function(value)
 	{
@@ -153,6 +154,7 @@
 		if (!numInfo
 			|| this.Type !== numInfo.Type
 			|| this.Headings !== numInfo.Headings
+			|| JSON.stringify(this.Styles) !== JSON.stringify(numInfo.Styles)
 			|| this.Lvl.length !== numInfo.Lvl.length)
 			return false;
 		
@@ -249,14 +251,54 @@
 		
 		if (this.IsHeadings())
 			json["Headings"] = true;
+		else if (this.Styles)
+			json["Styles"] = this.Styles.slice();
 		
 		return json;
+	};
+	/**
+	 * Save styles linked to the levels of the given numbering
+	 * @param {AscWord.CNum | Asc.CAscNumbering} num
+	 * @param {AscWord.CStyles} styles
+	 */
+	CNumInfo.prototype.FillStyles = function(num, styles)
+	{
+		let isHeadings = true;
+		let isLinked   = false;
+		let names      = [];
+		for (let iLvl = 0; iLvl < 9; ++iLvl)
+		{
+			let styleId = num instanceof Asc.CAscNumbering ? num.get_Lvl(iLvl).get_PStyle() : num.GetLvl(iLvl).GetPStyle();
+			let style   = styleId ? styles.Get(styleId) : null;
+			
+			names[iLvl] = style ? style.GetName() : null;
+			isLinked    = isLinked || !!style;
+			isHeadings  = isHeadings && !!style && styleId === styles.GetDefaultHeading(iLvl);
+		}
+		
+		this.Headings = isHeadings;
+		this.Styles   = isLinked && !isHeadings ? names : null;
+	};
+	/**
+	 * @param {number} iLvl
+	 * @param {AscWord.CStyles} styles
+	 * @returns {string | undefined}
+	 */
+	CNumInfo.prototype.GetStyleId = function(iLvl, styles)
+	{
+		let styleId = null;
+		if (this.IsHeadings())
+			styleId = styles.GetDefaultHeading(iLvl);
+		else if (this.Styles && this.Styles[iLvl])
+			styleId = styles.GetStyleIdByName(this.Styles[iLvl]);
+		
+		return styleId && styles.Get(styleId) ? styleId : undefined;
 	};
 	CNumInfo.prototype.IsSingleLevel = function()
 	{
 		return (1 === this.Lvl.length);
 	};
-	CNumInfo.prototype.FillNum = function(num)
+	CNumInfo.prototype.FillNum = function(num, styles)
 	{
 		if (!num)
 			return;
@@ -271,6 +313,9 @@
 					numLvl = AscWord.CNumberingLvl.FromJson(numInfoLvl);
 				else
 					numLvl = AscWord.CNumberingLvl.CreateDefault(iLvl, this.IsBulleted() ? Asc.c_oAscMultiLevelNumbering.Bullet : Asc.c_oAscMultiLevelNumbering.Numbered);
+				
+				if (styles)
+					numLvl.SetPStyle(this.GetStyleId(iLvl, styles));
 				
 				numLvl.FillToAscNumberingLvl(num.get_Lvl(iLvl));
 			}
