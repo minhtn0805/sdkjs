@@ -2800,6 +2800,7 @@ function Editor_Paste_Exec(api, _format, data1, data2, text_data, specialPastePr
 		window['AscCommon'].g_specialPasteHelper.specialPasteData.data1 = data1;
 		window['AscCommon'].g_specialPasteHelper.specialPasteData.data2 = data2;
 		window['AscCommon'].g_specialPasteHelper.specialPasteData.text_data = text_data;
+		window['AscCommon'].g_specialPasteHelper.specialPasteData.isOtherProgram = oPasteProcessor.isFromOtherProgram(_format, data1);
 		if (_format !== AscCommon.c_oAscClipboardDataFormat.Text) {
 			text_data = null;
 		}
@@ -3097,6 +3098,7 @@ function PasteProcessor(api, bUploadImage, bUploadFonts, bNested, pasteInExcel, 
 	this.pasteTypeContent = undefined;
 	this.pasteList = undefined;
 	this.pasteListCanUnite = false;
+	this.isMergeByDefault = false;//merge formatting without user's choice, for content of other programs
 	this.pasteIntoElem = undefined;//reference to content element that was selected before paste
 
 	this.apiEditor = window["Asc"]["editor"] ? window["Asc"]["editor"] : window["editor"];
@@ -3362,6 +3364,8 @@ PasteProcessor.prototype =
 			}
 		}
 
+		this.isMergeByDefault = this._checkMergeByDefault(aNewContent);
+
 		//pasteTypeContent - if all content is of one type
 		//TODO review pasteTypeContent
 		this.pasteTypeContent = null;
@@ -3483,7 +3487,7 @@ PasteProcessor.prototype =
 				}
 
 
-				if (bIsSpecialPaste && !tableSpecialPaste)
+				if ((bIsSpecialPaste || this.isMergeByDefault) && !tableSpecialPaste)
 				{
 					var parseItem = this._specialPasteItemConvert(NewElem);
 					if (parseItem && parseItem.length)
@@ -3559,7 +3563,7 @@ PasteProcessor.prototype =
 				}
 			}
 			for (var i = 0; i < aNewContent.length; ++i) {
-				if(bIsSpecialPaste && !tableSpecialPaste)
+				if((bIsSpecialPaste || this.isMergeByDefault) && !tableSpecialPaste)
 				{
 					var parseItem = this._specialPasteItemConvert(aNewContent[i]);
 					if(parseItem && parseItem.length)
@@ -3913,7 +3917,7 @@ PasteProcessor.prototype =
 				props = [sProps.overwriteCells, sProps.insertAsNestedTable, sProps.keepTextOnly];
 			} else if (this.pasteListCanUnite)
 			{
-				props = [sProps.uniteList, sProps.doNotUniteList, sProps.keepTextOnly];
+				props = this.isMergeByDefault ? [sProps.uniteList, sProps.doNotUniteList, sProps.sourceformatting, sProps.keepTextOnly] : [sProps.uniteList, sProps.doNotUniteList, sProps.keepTextOnly];
 			} else if (this.specificPasteProps)
 			{
 					props = [].concat(this.specificPasteProps[sProps.sourceformatting]);
@@ -3933,7 +3937,12 @@ PasteProcessor.prototype =
 			if(null !== props)
 			{
 				specialPasteShowOptions.asc_setOptions(props);
-				specialPasteShowOptions.asc_setLastSelectedPasteProperty(specialPasteHelper.isPasteOptions ? AscCommon.g_specialPasteHelper.specialPasteProps : null);
+				let lastSelected = null;
+				if (specialPasteHelper.isPasteOptions)
+					lastSelected = specialPasteHelper.specialPasteProps;
+				else if (this.isMergeByDefault && -1 !== props.indexOf(sProps.mergeFormatting))
+					lastSelected = sProps.mergeFormatting;
+				specialPasteShowOptions.asc_setLastSelectedPasteProperty(lastSelected);
 			}
 			else
 			{
@@ -3952,6 +3961,45 @@ PasteProcessor.prototype =
 		}
 	},
 
+	/**
+	 * Html of the system clipboard made neither by our editors nor by Microsoft Word.
+	 * Excel tables keep their own look too: alignment and colors of the cells matter there
+	 */
+	isFromOtherProgram: function(format, node)
+	{
+		let clipboard = AscCommon.g_clipboardBase;
+		if (!AscWord.PasteFormattingMerger
+			|| !PasteElementsId.g_bIsDocumentCopyPaste
+			|| this.pasteInExcel
+			|| !clipboard.isClipboardHtml
+			|| AscCommon.c_oAscClipboardDataFormat.HtmlElement !== format
+			|| AscCommon.c_oClipboardPastedFrom.Word === clipboard.pastedFrom
+			|| AscCommon.c_oClipboardPastedFrom.Excel === clipboard.pastedFrom)
+			return false;
+
+		let binary = this._getClassBinaryFromHtml(node);
+		return !(binary.base64FromExcel || binary.base64FromWord || binary.base64FromPresentation || binary.base64FromPDF);
+	},
+
+	/**
+	 * Merge formatting when the user has not chosen anything, as well as when only the way of joining lists is chosen
+	 */
+	_checkMergeByDefault: function(aNewContent)
+	{
+		let helper = window['AscCommon'].g_specialPasteHelper;
+		if (!helper.specialPasteData.isOtherProgram || this.doNotInsertInDoc || !this.oDocument || this.oDocument.bPresentation)
+			return false;
+
+		if (helper.specialPasteStart
+			&& Asc.c_oSpecialPasteProps.uniteList !== helper.specialPasteProps
+			&& Asc.c_oSpecialPasteProps.doNotUniteList !== helper.specialPasteProps)
+			return false;
+
+		//a table pasted into a table has its own options
+		return !(1 === aNewContent.length && aNewContent[0].IsTable()
+			&& this.pasteIntoElem && this.pasteIntoElem.Parent && this.pasteIntoElem.Parent.IsInTable());
+	},
+
 	_specialPasteItemConvert: function(item)
 	{
 		//TODO consider text paste option ("text/plain")
@@ -3963,10 +4011,10 @@ PasteProcessor.prototype =
 		//to implement this, GetSelectedText function needs to be changed
 		//check which browsers may replace tabs with spaces when adding text to clipboard
 
-		if (Asc.c_oSpecialPasteProps.mergeFormatting === window['AscCommon'].g_specialPasteHelper.specialPasteProps)
+		if (this.isMergeByDefault || Asc.c_oSpecialPasteProps.mergeFormatting === window['AscCommon'].g_specialPasteHelper.specialPasteProps)
 		{
 			if (!this.formattingMerger)
-				this.formattingMerger = new AscWord.PasteFormattingMerger(this.aContent, this.oLogicDocument, this.oDocument.GetDirectParaPr(), this.oDocument.GetDirectTextPr());
+				this.formattingMerger = new AscWord.PasteFormattingMerger(this.aContent, this.oLogicDocument, this.oDocument.GetDirectParaPr(), this.oDocument.GetDirectTextPr(), this.isMergeByDefault && this.pasteListCanUnite);
 
 			this.formattingMerger.convert(item);
 			return item;
