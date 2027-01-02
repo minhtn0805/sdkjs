@@ -1727,7 +1727,7 @@
 	CAscNumbering.prototype.get_JSONNumbering = function(singleLevel)
 	{
 		let numInfo       = AscWord.CNumInfo.FromNum(this, singleLevel ? 0 : null);
-		let logicDocument = private_GetWordLogicDocument();
+		let logicDocument = Asc.editor ? Asc.editor.private_GetLogicDocument() : null;
 		if (!singleLevel && logicDocument)
 			numInfo.FillStyles(this, logicDocument.GetStyles());
 		
@@ -1739,7 +1739,7 @@
 		if (!numInfo)
 			return;
 		
-		let logicDocument = private_GetWordLogicDocument();
+		let logicDocument = Asc.editor ? Asc.editor.private_GetLogicDocument() : null;
 		numInfo.FillNum(this, logicDocument ? logicDocument.GetStyles() : null);
 	};
 	window['Asc']['CAscNumbering'] = window['Asc'].CAscNumbering = CAscNumbering;
