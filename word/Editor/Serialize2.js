@@ -11758,6 +11758,9 @@ function Binary_DocumentTableReader(doc, oReadResult, openParams, stream, curNot
 		    res = this.bcr.Read1(length, function (t, l) {
 		        return oThis.ReadFldSimple(t, l, oFldSimpleObj, paragraphContent);
 		    });
+			if (oFldSimpleObj.isComplex) {
+				this.AddFldSimpleRun(paragraphContent, fldchartype_End);
+			}
 			let paraField = oFldSimpleObj.ParaField;
 			if(null != paraField){
 				let pageField = paraField.GetRunWithPageField(paragraph);
@@ -11878,6 +11881,14 @@ function Binary_DocumentTableReader(doc, oReadResult, openParams, stream, curNot
 		let paragraph = paragraphContent.GetParagraph();
         if (c_oSer_FldSimpleType.Instr === type) {
 			var Instr = this.stream.GetString2LE(length);
+			if (AscWord.MailMergeFields && AscWord.MailMergeFields.isComplexFieldCode(Instr)) {
+				// Mail merge needs the code of a field. The parser takes NEXT for a bookmark
+				oFldSimpleObj.isComplex = true;
+				this.AddFldSimpleRun(paragraphContent, fldchartype_Begin);
+				this.AddFldSimpleRun(paragraphContent, null, Instr);
+				this.AddFldSimpleRun(paragraphContent, fldchartype_Separate);
+				return res;
+			}
 			let elem = new ParaField(AscWord.fieldtype_UNKNOWN);
 			elem.SetParagraph(paragraph);
 			let oParser = new CFieldInstructionParser();
@@ -11911,6 +11922,17 @@ function Binary_DocumentTableReader(doc, oReadResult, openParams, stream, curNot
             res = c_oSerConstants.ReadUnknown;
         return res;
     }
+	this.AddFldSimpleRun = function(paragraphContent, charType, instr) {
+		let run = new AscWord.Run(paragraphContent.GetParagraph());
+		if (null === charType) {
+			run.AddInstrText(instr);
+		} else {
+			let fieldChar = new ParaFieldChar(charType, this.oReadResult.logicDocument);
+			run.AddToContentToEnd(fieldChar);
+			fieldChar.SetRun(run);
+		}
+		paragraphContent.AddToContentToEnd(run);
+	};
 	this.ReadFFData = function(type, length, ffData) {
 		var res = c_oSerConstants.ReadOk;
 		var oThis = this;

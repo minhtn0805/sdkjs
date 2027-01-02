@@ -563,14 +563,14 @@
 	/**
 	 * A new tab knows only a name of its document, so the name of the result is passed through the storage
 	 */
-	const RESULT_KEY     = "de-mail-merge-result";
+	const RESULT_KEY     = "de-mail-merge-result:";
 	const RESULT_TIMEOUT = 5 * 60 * 1000;
 
 	function saveResultTitle(title)
 	{
 		try
 		{
-			window.localStorage.setItem(RESULT_KEY, JSON.stringify({"title" : title, "time" : Date.now()}));
+			window.localStorage.setItem(RESULT_KEY + title, "" + Date.now());
 		}
 		catch (e)
 		{
@@ -580,12 +580,12 @@
 	{
 		try
 		{
-			let result = JSON.parse(window.localStorage.getItem(RESULT_KEY));
-			if (!result || title !== result["title"])
+			let time = window.localStorage.getItem(RESULT_KEY + title);
+			if (!time)
 				return false;
 
-			window.localStorage.removeItem(RESULT_KEY);
-			return Date.now() - result["time"] < RESULT_TIMEOUT;
+			window.localStorage.removeItem(RESULT_KEY + title);
+			return Date.now() - time < RESULT_TIMEOUT;
 		}
 		catch (e)
 		{
@@ -654,7 +654,11 @@
 			{
 				let mergedDocument = logicDocument.Get_MailMergedDocument(startIndex, endIndex);
 				if (!mergedDocument)
-					return end(true);
+				{
+					end(false);
+					api.sendEvent("asc_onMailMergeEmpty");
+					return;
+				}
 
 				let result = writeDocument(mergedDocument);
 				if (!Object.keys(result.images).length)
