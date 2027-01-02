@@ -485,6 +485,7 @@
 			"#control-settings-txt-name input", "#control-settings-txt-pholder input", "#control-settings-txt-label input",
 			"#control-settings-txt-help", "#id-dlg-label-name input", "#id-dlg-label-value input",
 			"#mailings-dlg-value input", "#mailings-dlg-then input", "#mailings-dlg-else input",
+			"#mailings-dlg-filter-value1 input", "#mailings-dlg-filter-value2 input",
 			"#id-dlg-sign-purpose input", "#id-dlg-sign-name input", "#id-dlg-sign-settings-name input",
 			"#id-dlg-sign-settings-title input", "#id-dlg-sign-settings-instructions textarea"
 		].join(",");
