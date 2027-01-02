@@ -532,6 +532,22 @@
 		this.UpdateSelection();
 		this.FinalizeAction();
 	};
+	function getMergedParagraphs(elements, sections)
+	{
+		let paragraphs = [];
+		sections.forEach(function(sectPr)
+		{
+			sectPr.GetAllHdrFtrs().forEach(function(hdrFtr)
+			{
+				hdrFtr.GetAllParagraphs({All : true}, paragraphs);
+			});
+		});
+		elements.forEach(function(element)
+		{
+			element.GetAllParagraphs({All : true}, paragraphs);
+		});
+		return paragraphs;
+	}
 	CDocument.prototype.Get_MailMergedDocument = function(_nStartIndex, _nEndIndex)
 	{
 		if (null === this.MailMergeMap)
@@ -549,6 +565,7 @@
 		AscCommon.g_oTableId.TurnOff();
 
 		let fieldsManager  = this.FieldsManager;
+		let changedStyles  = Object.assign({}, this.ChangedStyles);
 		let mergedDocument = null;
 		try
 		{
@@ -556,9 +573,9 @@
 		}
 		finally
 		{
-			this.FieldsManager    = fieldsManager;
-			this.CopyNumberingMap = null;
-			this.ForceCopySectPr  = false;
+			this.FieldsManager   = fieldsManager;
+			this.ChangedStyles   = changedStyles;
+			this.ForceCopySectPr = false;
 			AscCommon.History.Document = this;
 			AscCommon.g_oTableId.TurnOn();
 			AscCommon.History.TurnOn();
@@ -573,6 +590,9 @@
 		// The styles are only written to a file. Styles.Copy() loses the default styles and doubles the built-in ones
 		logicDocument.Styles = this.Styles;
 		logicDocument.Numbering.Clear();
+		// The styles refer to these numberings too. They still belong to the main document
+		Object.assign(logicDocument.Numbering.AbstractNum, this.Numbering.AbstractNum);
+		Object.assign(logicDocument.Numbering.Num, this.Numbering.Num);
 		logicDocument.DrawingDocument = this.DrawingDocument;
 		logicDocument.theme        = this.theme.createDuplicate();
 		logicDocument.clrSchemeMap = this.clrSchemeMap.createDuplicate();
@@ -590,11 +610,6 @@
 		{
 			// The fields are registered in the main document while they are copied
 			this.FieldsManager = new this.FieldsManager.constructor();
-
-			let numbering = this.Numbering.CopyAllNums(logicDocument.Numbering);
-			logicDocument.Numbering.AppendAbstractNums(numbering.AbstractNum);
-			logicDocument.Numbering.AppendNums(numbering.Num);
-			this.CopyNumberingMap = numbering.NumMap;
 
 			let sections = [];
 			let elements = this.Content.map(function(element)
@@ -633,6 +648,9 @@
 			if (-1 === firstSectPr.PageNumType.Start)
 				firstSectPr.SetPageNumStart(1);
 
+			if (index !== startIndex)
+				this.restartMailMergeNumbering(elements, sections, logicDocument);
+
 			let removed = this.fillMailMergeRecord(elements, sections, this.GetMailMergeRecord(index, index - startIndex + 1));
 			elements.forEach(function(element)
 			{
@@ -651,6 +669,57 @@
 		return logicDocument;
 	};
 	/**
+	 * Numbered lists of every record start from the beginning
+	 */
+	CDocument.prototype.restartMailMergeNumbering = function(elements, sections, logicDocument)
+	{
+		let numbering = logicDocument.GetNumbering();
+		let newNums   = {};
+		let restarted = {};
+		function getRestartedNum(num)
+		{
+			let numId = num.GetId();
+			if (!newNums[numId])
+			{
+				// The numberings with a common abstract numbering continue each other
+				let abstractNumId = num.GetAbstractNumId();
+				let isFirst       = !restarted[abstractNumId];
+				restarted[abstractNumId] = true;
+
+				let newNum = new AscWord.CNum(numbering, abstractNumId);
+				for (let iLvl = 0; iLvl < 9; ++iLvl)
+				{
+					let lvlOverride = num.LvlOverride[iLvl];
+					let overrideLvl = lvlOverride ? lvlOverride.GetLvl() : null;
+					let start       = num.GetStartOverride(iLvl);
+					newNum.SetLvlOverride(overrideLvl ? overrideLvl.Copy() : undefined, iLvl, -1 === start && isFirst ? num.GetLvl(iLvl).GetStart() : start);
+				}
+				newNums[numId] = newNum;
+				numbering.AppendNums({[newNum.GetId()] : newNum});
+			}
+			return newNums[numId];
+		}
+
+		elements.forEach(function(element)
+		{
+			element.Parent = logicDocument;
+		});
+		getMergedParagraphs(elements, sections).forEach(function(paragraph)
+		{
+			let numPr = paragraph.GetNumPr();
+			let num   = numPr ? numbering.GetNum(numPr.NumId) : null;
+			if (!num || !num.GetLvl(numPr.Lvl || 0).IsNumbered())
+				return;
+
+			// A numbering from a style doesn't change indents of the style, but a direct one does
+			if (!paragraph.Pr.NumPr || undefined === paragraph.Pr.NumPr.NumId)
+				paragraph.Pr.Ind = paragraph.Get_CompiledPr2(false).ParaPr.Ind.Copy();
+
+			paragraph.Pr.NumPr = new AscWord.NumPr(getRestartedNum(num).GetId(), numPr.Lvl || 0);
+			paragraph.RecalcCompiledPr();
+		});
+	};
+	/**
 	 * Replaces the fields of a copy with values
 	 * @returns {Set} paragraphs, which were inside a field and aren't needed anymore
 	 */
@@ -663,19 +732,7 @@
 				field.Replace_MailMerge(value);
 		});
 
-		let paragraphs = [];
-		sections.forEach(function(sectPr)
-		{
-			sectPr.GetAllHdrFtrs().forEach(function(hdrFtr)
-			{
-				hdrFtr.GetAllParagraphs({All : true}, paragraphs);
-			});
-		});
-		elements.forEach(function(element)
-		{
-			element.GetAllParagraphs({All : true}, paragraphs);
-		});
-
+		let paragraphs = getMergedParagraphs(elements, sections);
 		let removed = new Set();
 		forEachMergeField(collectComplexFields(paragraphs), record, function(field, value)
 		{

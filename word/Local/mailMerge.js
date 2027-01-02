@@ -176,6 +176,24 @@
 	};
 	/**
 	 * @param {string} name - a column
+	 * @returns {string[]} different values of the column
+	 */
+	Api.prototype.asc_GetMailMergeFieldValues = function(name)
+	{
+		let logicDocument = this.private_GetLogicDocument();
+		if (!logicDocument || !logicDocument.MailMergeMap)
+			return [];
+
+		return Array.from(new Set(logicDocument.MailMergeMap.map(function(record)
+		{
+			return record[name];
+		}))).filter(function(value)
+		{
+			return !!value;
+		});
+	};
+	/**
+	 * @param {string} name - a column
 	 * @param {string} operator - one of = <> < > <= >=
 	 * @param {string} value
 	 * @param {string} textTrue
@@ -266,6 +284,51 @@
 		return tmpFile;
 	}
 	/**
+	 * A new tab knows only a name of its document, so the name of the result is passed through the storage
+	 */
+	const RESULT_KEY     = "de-mail-merge-result";
+	const RESULT_TIMEOUT = 5 * 60 * 1000;
+
+	function saveResultTitle(title)
+	{
+		try
+		{
+			window.localStorage.setItem(RESULT_KEY, JSON.stringify({"title" : title, "time" : Date.now()}));
+		}
+		catch (e)
+		{
+		}
+	}
+	function checkResultTitle(title)
+	{
+		try
+		{
+			let result = JSON.parse(window.localStorage.getItem(RESULT_KEY));
+			if (!result || title !== result["title"])
+				return false;
+
+			window.localStorage.removeItem(RESULT_KEY);
+			return Date.now() - result["time"] < RESULT_TIMEOUT;
+		}
+		catch (e)
+		{
+			return false;
+		}
+	}
+	/**
+	 * The result of a merge is a document with unsaved changes, so the application asks to save it when it's closed.
+	 * Must be called when a document is opened
+	 */
+	Api.prototype.asc_CheckMailMergeResult = function()
+	{
+		if (!window["AscDesktopEditor"] || window["AscDesktopEditor"]["LocalFileGetSaved"]() || !checkResultTitle(this.documentTitle))
+			return;
+
+		AscCommon.History.ForceSave = true;
+		this.SetDocumentModified(true);
+		this.UpdateInterfaceState();
+	};
+	/**
 	 * Merges records and opens the result as a new document
 	 * @param {number} startIndex
 	 * @param {number} endIndex
@@ -285,6 +348,7 @@
 			if (isError)
 				api.sendEvent("asc_onError", Asc.c_oAscError.ID.MailMergeSaveFile, Asc.c_oAscError.Level.NoCritical);
 		}
+		title = title || "Document.docx";
 		function open(data)
 		{
 			let path = writeTmpFile(new TextEncoder().encode(data));
@@ -295,7 +359,10 @@
 			{
 				path = docx ? writeTmpFile(docx) : "";
 				if (path)
-					desktop["openTemplate"](path, title || "Document.docx");
+				{
+					saveResultTitle(title);
+					desktop["openTemplate"](path, title);
+				}
 				end(!path);
 			});
 		}
@@ -341,6 +408,8 @@
 	Api.prototype["asc_SetMailMergeLanguage"]      = Api.prototype.asc_SetMailMergeLanguage;
 	Api.prototype["asc_GetUnknownMailMergeFields"] = Api.prototype.asc_GetUnknownMailMergeFields;
 	Api.prototype["asc_AddMailMergeCondition"]     = Api.prototype.asc_AddMailMergeCondition;
+	Api.prototype["asc_GetMailMergeFieldValues"]   = Api.prototype.asc_GetMailMergeFieldValues;
+	Api.prototype["asc_CheckMailMergeResult"]      = Api.prototype.asc_CheckMailMergeResult;
 	Api.prototype["asc_MailMergeToNewDocument"]    = Api.prototype.asc_MailMergeToNewDocument;
 
 })(window);
