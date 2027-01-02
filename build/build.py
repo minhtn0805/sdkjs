@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build OnlyOffice SDK JS — concatenation only, no compiler.
+"""Build OnlyOffice SDK JS — concatenation, optionally minified by esbuild.
 
 Usage:
     python build.py                           # build all (word, cell, slide, visio)
@@ -7,6 +7,7 @@ Usage:
     python build.py --desktop                 # include desktop-specific files
     python build.py --mobile                  # include mobile-specific files
     python build.py --addon ../sdkjs-forms    # merge addon config (repeatable)
+    python build.py --minimize                # minify sdk-all*.js (run `npm ci` in build/ first)
     python build.py --develop                 # scripts.js for browser debugging
     python build.py --develop --compiled      # scripts.js pointing at deploy
 
@@ -23,6 +24,7 @@ import json
 import glob
 import shutil
 import argparse
+import subprocess
 from datetime import datetime
 
 SCRIPT_DIR  = os.path.dirname(os.path.abspath(__file__))
@@ -175,13 +177,37 @@ def apply_defines(content, defines):
     return content
 
 
-def concat_files(files, dest, header, defines=None, iife=False):
+def find_esbuild():
+    """Path to the native esbuild binary or its launcher installed by `npm ci` in build/."""
+    bin_dir = os.path.join(SCRIPT_DIR, 'node_modules', '.bin')
+    path = shutil.which('esbuild', path=bin_dir)
+    if not path:
+        print('ERROR: esbuild is not found. Run `npm ci` in the build directory, or build without --minimize.')
+        sys.exit(1)
+    return path
+
+
+def minify(content, esbuild):
+    """Remove comments and spaces, and shorten names of local variables and functions.
+    Names of properties are kept, because web-apps, plugins and the converter call them.
+    """
+    result = subprocess.run(
+        [esbuild, '--minify', '--target=es2019', '--charset=utf8', '--legal-comments=inline', '--log-level=error'],
+        input=content.encode('utf-8'), stdout=subprocess.PIPE)
+    if result.returncode:
+        print('ERROR: esbuild failed.')
+        sys.exit(1)
+    return result.stdout.decode('utf-8')
+
+
+def concat_files(files, dest, header, defines=None, iife=False, esbuild=None):
     """Concatenate JS source files into dest, prepending the license header.
     If iife=True, wrap the concatenated body in `(function(window, undefined){ ... })(window);`.
     If defines is given, apply window.AscCommon.* value replacements via regex.
+    If esbuild is given, minify the result. The license header is always kept.
     """
     os.makedirs(os.path.dirname(dest), exist_ok=True)
-    parts = [header, '\n']
+    parts = []
     if iife:
         parts.append('(function(window, undefined) {\n')
     for path in files:
@@ -194,18 +220,20 @@ def concat_files(files, dest, header, defines=None, iife=False):
     content = ''.join(parts)
     if defines:
         content = apply_defines(content, defines)
+    if esbuild:
+        content = minify(content, esbuild)
 
     with open(dest, 'w', encoding='utf-8') as out:
-        out.write(content)
+        out.write(header + '\n' + content)
 
 
-def build_sdk(name, sdk, license_text, defines, args):
+def build_sdk(name, sdk, license_text, defines, args, esbuild=None):
     """Concatenate one product into sdk-all-min.js + sdk-all.js."""
     out_dir = os.path.join(DEPLOY_DIR, name)
     min_files, common_files = get_files(sdk, mobile=args.mobile, desktop=args.desktop)
     print(f'Building {name}...')
-    concat_files(min_files,    os.path.join(out_dir, 'sdk-all-min.js'), license_text, defines)
-    concat_files(common_files, os.path.join(out_dir, 'sdk-all.js'),     license_text, defines, iife=True)
+    concat_files(min_files,    os.path.join(out_dir, 'sdk-all-min.js'), license_text, defines, esbuild=esbuild)
+    concat_files(common_files, os.path.join(out_dir, 'sdk-all.js'),     license_text, defines, iife=True, esbuild=esbuild)
 
 
 def deploy_assets():
@@ -276,7 +304,7 @@ def write_scripts_js(sdk, name, compiled=False):
 
 def main():
     parser = argparse.ArgumentParser(
-        description='Build OnlyOffice SDK JS by concatenating sources (no compiler).',
+        description='Build OnlyOffice SDK JS by concatenating sources.',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
@@ -293,7 +321,7 @@ def main():
     parser.add_argument('--beta',    default='false',     help='value for window.AscCommon.g_cIsBeta (default: false)')
     parser.add_argument('--map',     action='store_true', help='(no-op in concat build; accepted for compatibility)')
     parser.add_argument('--minimize', action=argparse.BooleanOptionalAction, default=None,
-                        help='(no-op in concat build; accepted for compatibility)')
+                        help='minify sdk-all*.js by esbuild (default: off)')
     parser.add_argument('--product', action='append',     default=[],
                         choices=['word', 'cell', 'slide', 'visio'], metavar='PRODUCT',
                         help='build only this product (default: all four, repeatable)')
@@ -341,12 +369,14 @@ def main():
         'g_cIsBeta':         args.beta,
     }
 
+    esbuild = find_esbuild() if args.minimize else None
+
     print('Cleaning deploy directory...')
     if os.path.exists(DEPLOY_DIR):
         shutil.rmtree(DEPLOY_DIR)
 
     for name in products:
-        build_sdk(name, configs[name]['sdk'], license_text, defines, args)
+        build_sdk(name, configs[name]['sdk'], license_text, defines, args, esbuild)
 
     print('Copying other files...')
     deploy_assets()
