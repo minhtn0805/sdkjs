@@ -113,6 +113,7 @@
 		this.forceCutSelection = null;
 
 		this.pastedFrom = null;
+		this.isClipboardHtml = false;//html from the system clipboard is being pasted (not from plugins and so on)
 
 		this.clearBufferTimerId = -1;
 
@@ -959,7 +960,15 @@
 					else
 					{
 						this.pastedFrom = definePastedFrom(frameWindow.document);
-						this.Api.asc_PasteData(AscCommon.c_oAscClipboardDataFormat.HtmlElement, frameWindow.document.body, ifr, text_data);
+						this.isClipboardHtml = true;
+						try
+						{
+							this.Api.asc_PasteData(AscCommon.c_oAscClipboardDataFormat.HtmlElement, frameWindow.document.body, ifr, text_data);
+						}
+						finally
+						{
+							this.isClipboardHtml = false;
+						}
 					}
 				}
 			}

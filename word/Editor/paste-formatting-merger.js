@@ -45,9 +45,10 @@
 	 * @param {AscWord.CDocument} logicDocument
 	 * @param {AscWord.CParaPr} paraPr - direct settings of the paragraph we paste into
 	 * @param {AscWord.CTextPr} textPr - direct settings of the text we paste into
+	 * @param {boolean} [isKeepLists=false] - do not join pasted lists to the list we paste into
 	 * @constructor
 	 */
-	function PasteFormattingMerger(content, logicDocument, paraPr, textPr)
+	function PasteFormattingMerger(content, logicDocument, paraPr, textPr, isKeepLists)
 	{
 		this.styles = logicDocument.GetStyles();
 		this.paraPr = paraPr ? paraPr.Copy() : new AscWord.CParaPr();
@@ -61,7 +62,7 @@
 		this.textPr.PrChange        = undefined;
 		this.textPr.ReviewInfo      = undefined;
 
-		this.isList = !!(this.paraPr.NumPr && this.paraPr.NumPr.IsValid());
+		this.isList = !isKeepLists && !!(this.paraPr.NumPr && this.paraPr.NumPr.IsValid());
 
 		this.whole = this.findWholeEmphasis(content);
 	}
