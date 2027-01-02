@@ -1726,7 +1726,12 @@
 	};
 	CAscNumbering.prototype.get_JSONNumbering = function(singleLevel)
 	{
-		return AscWord.CNumInfo.FromNum(this, singleLevel ? 0 : null).ToJson();
+		let numInfo       = AscWord.CNumInfo.FromNum(this, singleLevel ? 0 : null);
+		let logicDocument = private_GetWordLogicDocument();
+		if (!singleLevel && logicDocument)
+			numInfo.FillStyles(this, logicDocument.GetStyles());
+		
+		return numInfo.ToJson();
 	};
 	CAscNumbering.prototype.put_FromJSON = function(value)
 	{
@@ -1734,7 +1739,8 @@
 		if (!numInfo)
 			return;
 		
-		numInfo.FillNum(this);
+		let logicDocument = private_GetWordLogicDocument();
+		numInfo.FillNum(this, logicDocument ? logicDocument.GetStyles() : null);
 	};
 	window['Asc']['CAscNumbering'] = window['Asc'].CAscNumbering = CAscNumbering;
 	CAscNumbering.prototype['get_InternalId']    = CAscNumbering.prototype.get_InternalId;

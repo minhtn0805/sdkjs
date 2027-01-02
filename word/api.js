@@ -4345,7 +4345,8 @@ background-repeat: no-repeat;\
 		}).then(function()
 		{
 			let oRes = null;
-			if (!logicDocument.IsSelectionLocked(AscCommon.changestype_Paragraph_Properties))
+			let additional = numInfo.Styles || numInfo.Headings ? {Type : AscCommon.changestype_2_AdditionalTypes, Types : [AscCommon.changestype_Document_Styles]} : undefined;
+			if (!logicDocument.IsSelectionLocked(AscCommon.changestype_Paragraph_Properties, additional))
 			{
 				logicDocument.StartAction(AscDFH.historydescription_Document_SetParagraphNumbering, undefined, undefined, numInfo);
 				let numPr = logicDocument.SetParagraphNumbering(numInfo);
@@ -4357,7 +4358,13 @@ background-repeat: no-repeat;\
 				else if ((!numInfo.HaveLvl() ||numInfo.IsSingleLevel()) && undefined !== numPr.Lvl)
 					oRes = AscWord.CNumInfo.FromNum(num, numPr.Lvl).ToJson();
 				else
-					oRes = AscWord.CNumInfo.FromNum(num, null, logicDocument.GetStyles()).ToJson();
+				{
+					let resultInfo = AscWord.CNumInfo.FromNum(num, null, logicDocument.GetStyles());
+					if (numInfo.Styles)
+						resultInfo.FillStyles(num, logicDocument.GetStyles());
+					
+					oRes = resultInfo.ToJson();
+				}
 			}
 			return oRes;
 		});
@@ -4540,11 +4547,24 @@ background-repeat: no-repeat;\
 		if (!oNum)
 			return;
 
-		if (!oLogicDocument.Document_Is_SelectionLocked(AscCommon.changestype_None, {
-				Type      : AscCommon.changestype_2_ElementsArray_and_Type,
-				Elements  : [oNum],
-				CheckType : AscCommon.changestype_Paragraph_Properties
-			}))
+		let styleLinker = new AscWord.NumStyleLinker(oLogicDocument, oNum);
+		if (oAscNumberingLvl instanceof Asc.CAscNumberingLvl)
+		{
+			styleLinker.SetStyle(nLvl, oAscNumberingLvl.get_PStyle());
+		}
+		else if (undefined !== oAscNumberingLvl.length && oAscNumberingLvl.length === nLvl.length)
+		{
+			for (let index = 0; index < nLvl.length; ++index)
+				styleLinker.SetStyle(nLvl[index], undefined);
+			
+			for (let index = 0; index < nLvl.length; ++index)
+			{
+				if (oAscNumberingLvl[index].get_PStyle())
+					styleLinker.SetStyle(nLvl[index], oAscNumberingLvl[index].get_PStyle());
+			}
+		}
+
+		if (!styleLinker.IsLocked())
 		{
 			oLogicDocument.StartAction(AscDFH.historydescription_Document_ChangeNumLvl);
 
@@ -4559,12 +4579,22 @@ background-repeat: no-repeat;\
 					oNum.SetAscLvl(oAscNumberingLvl[nIndex], nLvl[nIndex]);
 				}
 			}
+			styleLinker.Apply();
 
 			oLogicDocument.Recalculate();
 			oLogicDocument.UpdateInterface();
 			oLogicDocument.UpdateSelection();
 			oLogicDocument.FinalizeAction();
 		}
+	};
+	/**
+	 * Paragraph styles which can be linked to a level of the multilevel list
+	 * @returns {{id: string, name: string, headingLvl: number}[]}
+	 */
+	asc_docs_api.prototype.asc_GetNumberingStyleList = function()
+	{
+		let logicDocument = this.private_GetLogicDocument();
+		return logicDocument ? AscWord.NumStyleLinker.GetStyleList(logicDocument) : [];
 	};
 	asc_docs_api.prototype.asc_SetNumberingLvl = function(nLvl)
 	{
@@ -15321,6 +15351,7 @@ background-repeat: no-repeat;\
 	asc_docs_api.prototype['asc_GetNumberingPr']                        = asc_docs_api.prototype.asc_GetNumberingPr;
 	asc_docs_api.prototype['asc_AddNewNumbering']                       = asc_docs_api.prototype.asc_AddNewNumbering;
 	asc_docs_api.prototype['asc_ChangeNumberingLvl']                    = asc_docs_api.prototype.asc_ChangeNumberingLvl;
+	asc_docs_api.prototype['asc_GetNumberingStyleList']                 = asc_docs_api.prototype.asc_GetNumberingStyleList;
 	asc_docs_api.prototype['asc_SetNumberingLvl']                       = asc_docs_api.prototype.asc_SetNumberingLvl;
 	asc_docs_api.prototype['put_Style']                                 = asc_docs_api.prototype.put_Style;
 	asc_docs_api.prototype['asc_SetParagraphSuppressLineNumbers']       = asc_docs_api.prototype.asc_SetParagraphSuppressLineNumbers;
