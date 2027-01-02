@@ -80,6 +80,53 @@
 		}
 	}
 
+	/**
+	 * A link to the list is stored in the document as a custom xml part: {path, sheet}. It's hidden in editors, and they keep it
+	 */
+	const LINK_NAMESPACE = "urn:office-word:mail-merge";
+
+	function readLink(logicDocument)
+	{
+		try
+		{
+			let part = logicDocument.getCustomXmlManager().getXmlByNamespace(LINK_NAMESPACE)[0];
+			let xml  = part ? new DOMParser().parseFromString(part.getText(), "application/xml") : null;
+			let link = xml ? JSON.parse(xml.documentElement.textContent) : null;
+			return link && "string" === typeof(link["path"]) && link["path"] ? link : null;
+		}
+		catch (e)
+		{
+			return null;
+		}
+	}
+	function writeLink(logicDocument, link)
+	{
+		if (JSON.stringify(readLink(logicDocument)) === JSON.stringify(link))
+			return;
+
+		let text = JSON.stringify(link).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+		logicDocument.StartAction(AscDFH.historydescription_Document_AddMailMergeField);
+		let manager = logicDocument.getCustomXmlManager();
+		manager.getXmlByNamespace(LINK_NAMESPACE).forEach(function(part)
+		{
+			manager.deleteExactXml(part.itemId, LINK_NAMESPACE);
+		});
+		manager.createCustomXml("<mailMerge xmlns=\"" + LINK_NAMESPACE + "\">" + text + "</mailMerge>", [LINK_NAMESPACE]);
+		logicDocument.FinalizeAction();
+	}
+	function getFileName(path)
+	{
+		return path.replace(/^.*[\\\/]/, "");
+	}
+	/**
+	 * A file on a network is opened only with a permission of the user: the document can be received from somebody else
+	 */
+	function isNetworkPath(path)
+	{
+		return /^([\\\/]{2}|[a-z][a-z\d+.\-]+:)/i.test(path);
+	}
+
 	const startMailMerge = Api.prototype.asc_StartMailMerge;
 	Api.prototype.asc_StartMailMerge = function(data)
 	{
@@ -95,10 +142,60 @@
 		});
 	};
 	/**
-	 * Sends asc_onMailMergeSelectSheet if there are several sheets with data
+	 * @returns {?{fileName : string, isNetwork : boolean}} the list which was used when the document was saved
 	 */
-	Api.prototype.startMailMergeByFile = function(path)
+	Api.prototype.asc_GetMailMergeLink = function()
 	{
+		let logicDocument = this.private_GetLogicDocument();
+		let link          = logicDocument ? readLink(logicDocument) : null;
+		return link ? {"fileName" : getFileName(link["path"]), "isNetwork" : isNetworkPath(link["path"])} : null;
+	};
+	/**
+	 * Opens the list which was used when the document was saved. If it has been moved, it's searched near the document.
+	 * Sends asc_onMailMergeLinkLost(fileName) if the list isn't found
+	 */
+	Api.prototype.asc_RestoreMailMerge = function()
+	{
+		let logicDocument = this.private_GetLogicDocument();
+		let link          = logicDocument ? readLink(logicDocument) : null;
+		if (!link)
+			return;
+
+		let api      = this;
+		let fileName = getFileName(link["path"]);
+		let folder   = (window["AscDesktopEditor"]["LocalFileGetSourcePath"]() || "").replace(/[^\\\/]*$/, "");
+		let paths    = [link["path"]];
+		if (folder && folder + fileName !== link["path"])
+			paths.push(folder + fileName);
+
+		(function next()
+		{
+			let path = paths.shift();
+			if (!path)
+				return api.sendEvent("asc_onMailMergeLinkLost", fileName);
+
+			loadLocalFile(path, function(data)
+			{
+				data ? api.startMailMergeByFile(path, link, true) : next();
+			});
+		})();
+	};
+	/**
+	 * Sends asc_onMailMergeSelectSheet if there are several sheets with data
+	 * @param {string} path
+	 * @param {?object} [link] the settings from the document, see readLink
+	 * @param {boolean} [isRestore=false] the document isn't changed when it's opened
+	 */
+	Api.prototype.startMailMergeByFile = function(path, link, isRestore)
+	{
+		// The user can show a new place of the lost list
+		if (!link && !this.mailMergeList)
+		{
+			let savedLink = readLink(this.private_GetLogicDocument());
+			if (savedLink && getFileName(savedLink["path"]) === getFileName(path))
+				link = savedLink;
+		}
+
 		let api  = this;
 		let lcid = this.mailMergeLcid;
 		this.sync_StartAction(Asc.c_oAscAsyncActionType.BlockInteraction, Asc.c_oAscAsyncAction.MailMergeLoadFile);
@@ -119,14 +216,18 @@
 			function start(index)
 			{
 				if (sheets[index])
-					api.startMailMergeBySheet(sheets[index]);
+					api.startMailMergeBySheet(sheets[index], path, isRestore);
 			}
 
 			let names = sheets.map(function(sheet)
 			{
 				return sheet.name;
 			});
-			if (1 === sheets.length || !api.sendEvent("asc_onMailMergeSelectSheet", names, start))
+			let linkIndex = link ? names.indexOf(link["sheet"]) : -1;
+			isRestore = isRestore && -1 !== linkIndex;
+			if (-1 !== linkIndex)
+				start(linkIndex);
+			else if (1 === sheets.length || !api.sendEvent("asc_onMailMergeSelectSheet", names, start))
 				start(0);
 		}
 		function convert()
@@ -146,7 +247,7 @@
 			sheets ? onRead(sheets) : convert();
 		});
 	};
-	Api.prototype.startMailMergeBySheet = function(sheet)
+	Api.prototype.startMailMergeBySheet = function(sheet, path, isRestore)
 	{
 		let logicDocument = this.private_GetLogicDocument();
 		if (!logicDocument)
@@ -161,6 +262,10 @@
 		}));
 		logicDocument.MailMergeLcid = this.mailMergeLcid;
 		logicDocument.SetMailMergeCells(sheet.rows.slice(1));
+
+		this.mailMergeList = {path : path, sheet : sheet.name};
+		if (!isRestore)
+			writeLink(logicDocument, {"path" : path, "sheet" : sheet.name});
 	};
 	/**
 	 * The language of numbers and dates of the list, the default one is English
@@ -405,6 +510,8 @@
 	};
 	//--------------------------------------------------------export----------------------------------------------------
 	Api.prototype["asc_StartMailMerge"]            = Api.prototype.asc_StartMailMerge;
+	Api.prototype["asc_GetMailMergeLink"]          = Api.prototype.asc_GetMailMergeLink;
+	Api.prototype["asc_RestoreMailMerge"]          = Api.prototype.asc_RestoreMailMerge;
 	Api.prototype["asc_SetMailMergeLanguage"]      = Api.prototype.asc_SetMailMergeLanguage;
 	Api.prototype["asc_GetUnknownMailMergeFields"] = Api.prototype.asc_GetUnknownMailMergeFields;
 	Api.prototype["asc_AddMailMergeCondition"]     = Api.prototype.asc_AddMailMergeCondition;
