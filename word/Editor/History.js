@@ -348,6 +348,8 @@ CHistory.prototype =
 		if (null !== this.SavedIndex && this.Index < this.SavedIndex)
             this.Set_SavedIndex(this.Index);
 
+		this.CheckUserSavedIndex();
+
         this.ClearAdditional();
 
         this.CheckUnionLastPoints();
@@ -904,6 +906,20 @@ CHistory.prototype =
         this.ForceSave = true;
       }
     },
+
+	/**
+	 * Вызывается перед добавлением новой точки. Если текущая точка раньше точки последнего сохранения пользователем,
+	 * то сохраненное состояние отбрасывается вместе с отмененными точками, и документ нужно считать измененным.
+	 * SavedIndex тут проверять нельзя: после Undo автосохранение уже могло сдвинуть его на текущую точку
+	 */
+	CheckUserSavedIndex : function()
+	{
+		if (true === this.Is_UserSaveMode() && null !== this.UserSavedIndex && this.Index < this.UserSavedIndex)
+		{
+			this.UserSavedIndex = this.Index;
+			this.ForceSave      = true;
+		}
+	},
 
 	Have_Changes : function(IsNotUserSave)
 	{

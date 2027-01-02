@@ -1061,6 +1061,8 @@ CHistory.prototype.CheckUnionLastPoints = function()
 	// Don't merge history points if save occurred at the previous point
 	if (null !== this.SavedIndex && this.SavedIndex >= this.Points.length - 2)
 		return;
+	if (this.Is_UserSaveMode() && null !== this.UserSavedIndex && this.UserSavedIndex >= this.Points.length - 2)
+		return;
 
 	let point1 = this.Points[this.Points.length - 2];
 	let point2 = this.Points[this.Points.length - 1];
@@ -1146,6 +1148,8 @@ CHistory.prototype.Create_NewPoint = function(nDescription)
 
 	if (null !== this.SavedIndex && this.Index < this.SavedIndex)
 		this.Set_SavedIndex(this.Index);
+
+	this.CheckUserSavedIndex();
 
 	this.CheckUnionLastPoints();
 
@@ -1557,6 +1561,17 @@ CHistory.prototype.Is_On = function()
 				this.ForceSave = true;
 			}
 		} else {
+			this.ForceSave = true;
+		}
+	};
+	/**
+	 * Called before a new point is added. If the current point is before the last user save, the saved state is
+	 * dropped together with the undone points, so the document must be treated as modified.
+	 * SavedIndex can't be checked here: after Undo the autosave may have already moved it to the current point
+	 */
+	CHistory.prototype.CheckUserSavedIndex = function() {
+		if (this.Is_UserSaveMode() && null !== this.UserSavedIndex && this.Index < this.UserSavedIndex) {
+			this.UserSavedIndex = this.Index;
 			this.ForceSave = true;
 		}
 	};
